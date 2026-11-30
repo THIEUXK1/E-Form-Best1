@@ -5,15 +5,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace E_Form_Best.Models.ITForm;
 
-/// <summary>Nhật ký append-only phân hệ Nhà ăn (sửa/xoá thực đơn). KHÔNG sửa/xoá dòng cũ.</summary>
+/// <summary>Nhật ký append-only phân hệ Nhà ăn (thực đơn, tài khoản đặt món, đơn đặt). KHÔNG sửa/xoá dòng cũ.</summary>
 [Table("NA_LichSu")]
 public partial class NaLichSu
 {
     public const string DoiTuongThucDon = "THUC_DON";
+    public const string DoiTuongDonDat = "DON_DAT";
+    public const string DoiTuongKichHoat = "KICH_HOAT";
 
     public const string Tao = "TAO";
     public const string CapNhat = "CAP_NHAT";
     public const string Xoa = "XOA";
+    public const string Huy = "HUY";
 
     [Key]
     [Column("id")]

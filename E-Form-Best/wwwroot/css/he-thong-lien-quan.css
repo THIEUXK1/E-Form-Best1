@@ -82,16 +82,28 @@
 .htlq-mota { color: #64748b; font-size: 11px; line-height: 1.3; }
 
 
-/* Nút Nhà ăn cạnh nút Hệ thống liên quan — dạng viên thuốc cùng tông. */
+/* Cột HR: thẻ HR + thẻ con Nhà ăn ngay bên dưới (Nhà ăn thuộc mảng HR). */
+.cot-hr { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+
+/* Thẻ con Nhà ăn — rộng bằng thẻ HR; tông cam ấm gợi đồ ăn, nổi trên mọi nền mùa
+   mà không lẫn với màu xanh của các thẻ phân hệ. */
 .nut-nha-an {
-    height: 44px; padding: 0 18px; border-radius: 50px;
-    display: flex; align-items: center; gap: 8px;
-    background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(10px);
-    border: 1px solid rgba(0, 212, 255, 0.2); color: #00d4ff;
-    font-size: 14px; font-weight: 700; text-decoration: none; transition: 0.3s;
+    height: 52px; padding: 0 18px; border-radius: 18px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    background: linear-gradient(135deg, #ff9a3c 0%, #ff6a3d 55%, #f0475f 100%);
+    border: 1px solid rgba(255, 255, 255, 0.35); color: #fff;
+    box-shadow: 0 6px 18px rgba(255, 106, 61, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    font-size: 15px; font-weight: 800; letter-spacing: 0.5px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    text-decoration: none; transition: 0.3s;
 }
-.nut-nha-an i { font-size: 16px; }
+.nut-nha-an i {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, 0.22); font-size: 15px;
+}
 .nut-nha-an:hover {
-    background: rgba(0, 212, 255, 0.15); border-color: rgba(0, 212, 255, 0.5);
-    color: #00d4ff; text-decoration: none; transform: translateY(-2px);
+    color: #fff; text-decoration: none; transform: translateY(-3px);
+    filter: brightness(1.08);
+    box-shadow: 0 10px 26px rgba(255, 106, 61, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }

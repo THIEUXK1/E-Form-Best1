@@ -7,9 +7,12 @@
 @section Tabs {
     <button type="button" class="na-tab active" data-tab="tuan" role="tab"><i class="fa fa-cutlery"></i><span>Thực đơn</span></button>
     <button type="button" class="na-tab" data-tab="datdoan" role="tab"><i class="fa fa-shopping-basket"></i><span>Đặt đồ ăn</span></button>
+    <button type="button" class="na-tab" data-tab="hoadon" role="tab"><i class="fa fa-file-text-o"></i><span>Hoá đơn</span></button>
     @if (coQuyenQuanLy)
     {
         <button type="button" class="na-tab" data-tab="quanly" role="tab"><i class="fa fa-pencil-square-o"></i><span>Sửa thực đơn</span></button>
+        <button type="button" class="na-tab" data-tab="mon" role="tab"><i class="fa fa-list-alt"></i><span>Quản lý món</span></button>
+        <button type="button" class="na-tab" data-tab="duyet" role="tab"><i class="fa fa-user-plus"></i><span>Duyệt tài khoản</span><span class="na-tab-dem" id="na-dem-cho-duyet" hidden></span></button>
     }
 }
 
@@ -37,14 +40,18 @@
         }
     </div>
 
-    @* Đặt đồ ăn: trưng bày danh sách món (dữ liệu ở wwwroot/js/nha-an-mon.js, sinh từ Excel thực đơn tháng) *@
+    @* Đặt đồ ăn: trưng bày danh sách món (bảng NA_MonAn, quản lý sửa ở tab Quản lý món) *@
     <section class="na-pane na-qc" data-pane="datdoan" hidden>
         <div class="na-qc-banner">
             <div class="na-qc-banner-chu">
-                <div class="na-qc-nhan" id="na-qc-thang">Thực đơn tháng</div>
+                <div class="na-qc-nhan">Thực đơn nhà ăn</div>
                 <h1 class="na-qc-tieu-de">Hôm nay ăn gì? <span>Chọn món ngon cho bạn</span></h1>
-                <p class="na-qc-mo-ta">Danh sách món của nhà ăn: cơm suất hằng ngày và cơm khách. Tên món song ngữ Việt – 中文.</p>
+                <p class="na-qc-mo-ta">Cơm suất hằng ngày và cơm khách — giá, nguyên liệu từng món. Tên món song ngữ Việt – 中文.</p>
                 <div class="na-qc-so-lieu" id="na-qc-so-lieu"></div>
+                <div class="na-dm-banner-hanh-dong">
+                    <button type="button" class="na-dm-nut-dat" data-dm-mo-dat><i class="fa fa-shopping-cart"></i> Đặt món ngay</button>
+                    <span class="na-dm-trang-thai" id="na-dm-trang-thai"></span>
+                </div>
             </div>
             <div class="na-qc-banner-anh" aria-hidden="true">
                 <span>🍲</span><span>🍗</span><span>🦐</span><span>🥗</span><span>🍜</span><span>🍉</span>
@@ -53,17 +60,43 @@
 
         <div class="na-qc-thanh">
             <div class="na-qc-chon-loai" role="tablist">
-                <button type="button" class="active" data-qc-loai="comSuat"><i class="fa fa-cutlery"></i> Cơm suất <small>套餐</small></button>
-                <button type="button" data-qc-loai="comKhach"><i class="fa fa-star"></i> Cơm khách <small>客餐</small></button>
+                <button type="button" class="active" data-qc-loai="COM_SUAT"><i class="fa fa-cutlery"></i> Cơm suất <small>套餐</small></button>
+                <button type="button" data-qc-loai="COM_KHACH"><i class="fa fa-star"></i> Cơm khách <small>客餐</small></button>
             </div>
             <label class="na-qc-tim">
                 <i class="fa fa-search"></i>
-                <input type="search" id="na-qc-tim" placeholder="Tìm món: gà, canh, 鱼…" autocomplete="off" />
+                <input type="search" id="na-qc-tim" placeholder="Tìm món, nguyên liệu: gà, tôm, 鱼…" autocomplete="off" />
             </label>
         </div>
 
         <div class="na-qc-chip" id="na-qc-chip"></div>
         <div id="na-qc-noi-dung"></div>
+
+        @* Nút giỏ món nổi góc phải dưới *@
+        <button type="button" class="na-dm-gio-nut" id="na-dm-gio-nut" data-dm-mo-gio hidden>
+            <i class="fa fa-shopping-basket"></i> Giỏ món <b id="na-dm-gio-dem">0</b>
+        </button>
+    </section>
+
+    @* Hoá đơn: người thường xem đơn của mình; quản lý xem tất cả + tổng món *@
+    <section class="na-pane" data-pane="hoadon" hidden>
+        <form class="na-loc-thong-ke na-hd-loc" id="na-hd-loc">
+            <label>Từ ngày <input type="date" name="tuNgay" required /></label>
+            <label>Đến ngày <input type="date" name="denNgay" required /></label>
+            <label>Bữa
+                <select name="ca"><option value="">Tất cả</option></select>
+            </label>
+            @if (coQuyenQuanLy)
+            {
+                <label>Xem
+                    <select name="tatCa"><option value="true">Tất cả đơn</option><option value="false">Đơn của tôi</option></select>
+                </label>
+            }
+            <label class="na-hd-check"><input type="checkbox" name="kemHuy" /> Hiện cả đơn đã huỷ</label>
+            <button type="submit" class="na-nut-chinh"><i class="fa fa-search"></i> Xem</button>
+            <button type="button" class="na-nut-vien" id="na-hd-in"><i class="fa fa-print"></i> In</button>
+        </form>
+        <div id="na-hd-noi-dung"><div class="na-trang-thai">Đang tải hoá đơn…</div></div>
     </section>
 
     <section class="na-pane" data-pane="tuan">
@@ -80,11 +113,129 @@
             </div>
             <p class="na-chu-thich"><i class="fa fa-info-circle"></i> Mỗi dòng một món. Xoá hết món rồi lưu = bỏ thực đơn ô đó. Ctrl+Enter để lưu nhanh.</p>
         </section>
+
+        <section class="na-pane" data-pane="mon" hidden>
+            <div class="na-loc-thong-ke">
+                <label>Loại
+                    <select id="na-qm-loai">
+                        <option value="">Tất cả</option>
+                        <option value="COM_SUAT">Cơm suất</option>
+                        <option value="COM_KHACH">Cơm khách</option>
+                    </select>
+                </label>
+                <label>Tìm <input type="search" id="na-qm-tim" placeholder="Tên món, nhóm, nguyên liệu…" /></label>
+                <label class="na-hd-check"><input type="checkbox" id="na-qm-chua-gia" /> Chỉ món chưa có giá</label>
+                <button type="button" class="na-nut-chinh" data-qm-them><i class="fa fa-plus"></i> Thêm món</button>
+            </div>
+            <div class="na-bang-cuon">
+                <table class="na-bang-tk na-qm-bang">
+                    <thead><tr><th>Loại / nhóm</th><th>Món</th><th>Nguyên liệu</th><th>Giá (đ)</th><th>Hiện</th><th>Sửa lúc</th><th></th></tr></thead>
+                    <tbody id="na-qm-ds"><tr><td colspan="7" class="na-trong-nho">Đang tải…</td></tr></tbody>
+                </table>
+            </div>
+            <p class="na-chu-thich"><i class="fa fa-info-circle"></i> Bấm Sửa để đổi giá, nguyên liệu, ẩn/hiện. Giá để trống = "Chưa có giá". Đổi giá không ảnh hưởng hoá đơn đã đặt.</p>
+        </section>
+
+        <section class="na-pane" data-pane="duyet" hidden>
+            <div class="na-qc-chip" id="na-dy-loc">
+                <button type="button" class="na-qc-chip-nut active" data-dy-trang-thai="CHO_DUYET">Chờ duyệt <b data-dy-dem="CHO_DUYET"></b></button>
+                <button type="button" class="na-qc-chip-nut" data-dy-trang-thai="DA_DUYET">Đã duyệt <b data-dy-dem="DA_DUYET"></b></button>
+                <button type="button" class="na-qc-chip-nut" data-dy-trang-thai="TU_CHOI">Từ chối <b data-dy-dem="TU_CHOI"></b></button>
+                <button type="button" class="na-qc-chip-nut" data-dy-trang-thai="KHOA">Đã khoá <b data-dy-dem="KHOA"></b></button>
+            </div>
+            <div class="na-bang-cuon">
+                <table class="na-bang-tk na-dy-bang">
+                    <thead><tr><th>Mã NV</th><th>Họ tên</th><th>Phòng ban</th><th>Số điện thoại</th><th>Email</th><th>Gửi lúc</th><th>Trạng thái</th><th></th></tr></thead>
+                    <tbody id="na-dy-ds"><tr><td colspan="8" class="na-trong-nho">Đang tải…</td></tr></tbody>
+                </table>
+            </div>
+        </section>
     }
 </div>
 
+@* Giỏ món: ngăn kéo bên phải *@
+<div class="na-hop-nen na-dm-ngan-nen" id="na-dm-gio" hidden>
+    <aside class="na-dm-ngan" role="dialog" aria-modal="true" aria-labelledby="na-dm-gio-tieu-de">
+        <div class="na-hop-dau">
+            <h3 id="na-dm-gio-tieu-de"><i class="fa fa-shopping-basket"></i> Giỏ món</h3>
+            <button type="button" class="na-hop-dong" data-dm-dong aria-label="Đóng">&times;</button>
+        </div>
+        <div class="na-dm-gio-ds" id="na-dm-gio-ds"></div>
+        <div class="na-dm-gio-tong" id="na-dm-gio-tong" hidden></div>
+        <form class="na-dm-gio-form" id="na-dm-form-dat">
+            <div class="na-dm-hai-cot">
+                <label>Ngày ăn <select name="ngay" required></select></label>
+                <label>Bữa <select name="ca" required></select></label>
+            </div>
+            <label>Ghi chú <textarea name="ghiChu" rows="2" maxlength="500" placeholder="Ít cay, giao lúc 11h, số người…"></textarea></label>
+            <div class="na-hop-loi" id="na-dm-gio-loi" hidden></div>
+            <button type="submit" class="na-nut-chinh na-dm-nut-gui"><i class="fa fa-check"></i> Đặt món</button>
+        </form>
+    </aside>
+</div>
+
+@if (coQuyenQuanLy)
+{
+    @* Thêm / sửa món (quản lý) *@
+    <div class="na-hop-nen" id="na-qm-hop" hidden>
+        <form class="na-hop na-qm-form" id="na-qm-form" role="dialog" aria-modal="true" aria-labelledby="na-qm-tieu-de">
+            <div class="na-hop-dau">
+                <h3 id="na-qm-tieu-de">Sửa món</h3>
+                <button type="button" class="na-hop-dong" data-qm-dong aria-label="Đóng">&times;</button>
+            </div>
+            <input type="hidden" name="idMon" />
+            <div class="na-dm-hai-cot">
+                <label class="na-kh-o">Loại <b>*</b>
+                    <select name="loai" required><option value="COM_SUAT">Cơm suất</option><option value="COM_KHACH">Cơm khách</option></select>
+                </label>
+                <label class="na-kh-o">Phần <small>(cơm khách)</small><input name="phan" maxlength="50" list="na-qm-ds-phan" placeholder="Món chính…" /></label>
+            </div>
+            <label class="na-kh-o">Nhóm <b>*</b><input name="nhom" maxlength="100" required list="na-qm-ds-nhom" placeholder="Thịt gà, Cá, Canh…" /></label>
+            <label class="na-kh-o">Tên món <b>*</b><input name="tenMon" maxlength="200" required /></label>
+            <label class="na-kh-o">Tên tiếng Trung<input name="tenMonTrung" maxlength="200" /></label>
+            <label class="na-kh-o">Nguyên liệu<textarea name="moTa" rows="3" maxlength="500" placeholder="Thịt ba chỉ, củ cải trắng, nước mắm…"></textarea></label>
+            <div class="na-dm-hai-cot">
+                <label class="na-kh-o">Giá (đồng / phần)<input name="gia" type="number" min="0" step="1000" placeholder="Để trống = chưa có giá" /></label>
+                <label class="na-kh-o na-qm-hien"><span>Hiện trên trang đặt món</span><input name="hien" type="checkbox" /></label>
+            </div>
+            <datalist id="na-qm-ds-nhom"></datalist>
+            <datalist id="na-qm-ds-phan"></datalist>
+            <div class="na-hop-loi" id="na-qm-loi" hidden></div>
+            <div class="na-hop-chan">
+                <button type="button" class="na-nut-vien" data-qm-dong>Huỷ</button>
+                <button type="submit" class="na-nut-chinh"><i class="fa fa-save"></i> Lưu món</button>
+            </div>
+        </form>
+    </div>
+}
+
+@* Kích hoạt tài khoản đặt món: điền thông tin → quản lý duyệt *@
+<div class="na-hop-nen" id="na-dm-kich-hoat" hidden>
+    <form class="na-hop" id="na-dm-form-kich-hoat" role="dialog" aria-modal="true" aria-labelledby="na-kh-tieu-de">
+        <div class="na-hop-dau">
+            <h3 id="na-kh-tieu-de">Kích hoạt tài khoản đặt món</h3>
+            <button type="button" class="na-hop-dong" data-dm-dong aria-label="Đóng">&times;</button>
+        </div>
+        <div class="na-kh-trang-thai" id="na-kh-trang-thai" hidden></div>
+        <p class="na-dg-mo-ta">Điền đầy đủ thông tin để gửi yêu cầu. Quản lý nhà ăn duyệt xong bạn đặt món được nhiều lần, không phải kích hoạt lại.</p>
+        <label class="na-kh-o">Số điện thoại <b>*</b><input name="soDienThoai" type="tel" inputmode="tel" maxlength="15" required placeholder="09xxxxxxxx" /></label>
+        <label class="na-kh-o">Họ tên <b>*</b><input name="hoTen" maxlength="100" required /></label>
+        <label class="na-kh-o">Phòng ban <b>*</b><input name="phongBan" maxlength="200" required /></label>
+        <label class="na-kh-o">Email <small>(nếu có)</small><input name="email" type="email" maxlength="150" /></label>
+        <div class="na-hop-loi" id="na-kh-loi" hidden></div>
+        <div class="na-hop-chan">
+            <button type="button" class="na-nut-vien" data-dm-dong>Để sau</button>
+            <button type="submit" class="na-nut-chinh"><i class="fa fa-paper-plane"></i> <span>Gửi yêu cầu</span></button>
+        </div>
+    </form>
+</div>
+
 @section Scripts {
-    <script src="~/js/nha-an.js?v=5"></script>
-    <script src="~/js/nha-an-mon.js?v=1"></script>
-    <script src="~/js/nha-an-quang-cao.js?v=1"></script>
+    <script src="~/js/nha-an.js?v=6"></script>
+    <script src="~/js/nha-an-quang-cao.js?v=3"></script>
+    <script src="~/js/nha-an-dat-mon.js?v=2"></script>
+    @if (coQuyenQuanLy)
+    {
+        <script src="~/js/nha-an-quan-ly-mon.js?v=1"></script>
+    }
 }

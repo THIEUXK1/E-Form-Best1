@@ -1,13 +1,12 @@
-// Tab "Đặt đồ ăn" (/NhaAn#datdoan): trưng bày danh sách món từ window.NHA_AN_DANH_SACH_MON (nha-an-mon.js).
-// Chỉ hiển thị phía trình duyệt, không gọi server. DOM dựng bằng createElement + textContent.
+// Tab "Đặt đồ ăn" (/NhaAn#datdoan): trưng bày danh sách món từ DB (GET /NhaAn/MonAn) kèm giá + nguyên liệu.
+// Nút + trên thẻ do nha-an-dat-mon.js xử lý. DOM dựng bằng createElement + textContent.
 (function () {
     'use strict';
 
-    var duLieu = window.NHA_AN_DANH_SACH_MON;
     var khung = document.getElementById('na-qc-noi-dung');
-    if (!duLieu || !khung) return;
+    if (!khung) return;
 
-    var trangThai = { loai: 'comSuat', tuKhoa: '', nhom: null };
+    var trangThai = { loai: 'COM_SUAT', tuKhoa: '', nhom: null, dsMon: [] };
 
     function el(tag, lop, chu) {
         var e = document.createElement(tag);
@@ -19,6 +18,7 @@
     function chuan(s) {
         return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').trim();
     }
+    function tien(so) { return so == null ? null : Number(so).toLocaleString('vi-VN') + 'đ'; }
 
     // Biểu tượng theo tên nhóm (đã bỏ dấu); không khớp thì dùng 🍽️
     var BIEU_TUONG = {
@@ -35,28 +35,28 @@
         if (k.indexOf('cai') === 0) return '🥬';
         return '🍽️';
     }
-    // Màu nền thẻ xoay vòng theo nhóm cho bắt mắt
     var MAU = ['#fff1e6', '#fdf2d8', '#e9f7ef', '#e8f1fd', '#fbe9f1', '#f0ecfd', '#e6f6f6', '#fdecea'];
 
-    // Chuẩn hoá về danh sách nhóm phẳng: { ten, tenTrung, phan, mon[] }
+    // Gom món phẳng thành nhóm theo thứ tự xuất hiện: { ten, tenTrung, phan, phanTrung, mon[] }
     function dsNhom(loai) {
-        if (loai === 'comSuat') return duLieu.comSuat.map(function (n) { return { ten: n.ten, tenTrung: n.tenTrung, mon: n.mon }; });
-        var kq = [];
-        duLieu.comKhach.forEach(function (p) {
-            p.nhom.forEach(function (n) {
-                kq.push({ ten: n.ten || p.ten, tenTrung: n.tenTrung || p.tenTrung, phan: p.ten, phanTrung: p.tenTrung, mon: n.mon });
-            });
+        var kq = [], theoKhoa = {};
+        trangThai.dsMon.forEach(function (m) {
+            if (m.loai !== loai) return;
+            var khoa = (m.phan || '') + '|' + m.nhom;
+            if (!theoKhoa[khoa]) {
+                theoKhoa[khoa] = { ten: m.nhom, tenTrung: m.nhomTrung, phan: m.phan, phanTrung: m.phanTrung, mon: [] };
+                kq.push(theoKhoa[khoa]);
+            }
+            theoKhoa[khoa].mon.push(m);
         });
         return kq;
     }
 
-    function demMon(loai) { return dsNhom(loai).reduce(function (s, n) { return s + n.mon.length; }, 0); }
-
     function veSoLieu() {
-        document.getElementById('na-qc-thang').textContent = 'Thực đơn tháng ' + duLieu.thang;
         var o = document.getElementById('na-qc-so-lieu');
+        var dem = function (loai) { return trangThai.dsMon.filter(function (m) { return m.loai === loai; }).length; };
         o.replaceChildren();
-        [[demMon('comSuat'), 'món cơm suất'], [demMon('comKhach'), 'món cơm khách'], [duLieu.comSuat.length, 'nhóm nguyên liệu']]
+        [[dem('COM_SUAT'), 'món cơm suất'], [dem('COM_KHACH'), 'món cơm khách'], [dsNhom('COM_SUAT').length, 'nhóm nguyên liệu']]
             .forEach(function (x) {
                 var d = el('div', 'na-qc-so');
                 d.append(el('b', null, String(x[0])), el('span', null, x[1]));
@@ -79,16 +79,42 @@
         });
     }
 
+    function veThe(m, n, mau) {
+        var the = el('article', 'na-qc-the');
+        the.style.setProperty('--na-qc-nen', mau);
+        the.appendChild(el('div', 'na-qc-the-anh', bieuTuong(n.ten)));
+        var chu = el('div', 'na-qc-the-chu');
+        chu.appendChild(el('div', 'na-qc-the-ten', m.tenMon));
+        if (m.tenMonTrung) chu.appendChild(el('div', 'na-qc-the-trung', m.tenMonTrung));
+        if (m.moTa) {
+            var mt = el('div', 'na-qc-the-mo-ta');
+            mt.append(el('b', null, 'Nguyên liệu: '), document.createTextNode(m.moTa));
+            chu.appendChild(mt);
+        }
+        chu.appendChild(el('div', 'na-qc-gia' + (m.gia == null ? ' chua' : ''), m.gia == null ? 'Chưa có giá' : tien(m.gia)));
+        the.appendChild(chu);
+        if (/^(canh|soup)/i.test(m.tenMon)) the.appendChild(el('span', 'na-qc-nhan-nho', 'Canh'));
+        // Nút thêm vào giỏ — nha-an-dat-mon.js bắt sự kiện (kiểm tài khoản đã duyệt trước khi thêm)
+        var them = el('button', 'na-dm-nut-them');
+        them.type = 'button';
+        them.title = 'Thêm vào giỏ';
+        them.dataset.themMon = String(m.idMon);
+        them.appendChild(el('i', 'fa fa-plus'));
+        the.appendChild(them);
+        return the;
+    }
+
     function veMon() {
         var ds = dsNhom(trangThai.loai);
-        var tk = chuan(trangThai.tuKhoa);
+        var tk = chuan(trangThai.tuKhoa), tkGoc = trangThai.tuKhoa.trim();
         var frag = document.createDocumentFragment();
         var phanTruoc = null, soHien = 0;
 
         ds.forEach(function (n, i) {
             if (trangThai.nhom != null && trangThai.nhom !== i) return;
             var mon = n.mon.filter(function (m) {
-                return !tk || chuan(m.vi).indexOf(tk) >= 0 || (m.zh || '').indexOf(trangThai.tuKhoa.trim()) >= 0 || chuan(n.ten).indexOf(tk) >= 0;
+                return !tk || chuan(m.tenMon).indexOf(tk) >= 0 || chuan(m.moTa).indexOf(tk) >= 0 ||
+                    (m.tenMonTrung || '').indexOf(tkGoc) >= 0 || chuan(n.ten).indexOf(tk) >= 0;
             });
             if (!mon.length) return;
             soHien += mon.length;
@@ -110,26 +136,32 @@
             muc.appendChild(dau);
 
             var luoi = el('div', 'na-qc-luoi');
-            mon.forEach(function (m, j) {
-                var the = el('article', 'na-qc-the');
-                the.style.setProperty('--na-qc-nen', MAU[(i + j) % MAU.length]);
-                the.appendChild(el('div', 'na-qc-the-anh', bieuTuong(n.ten)));
-                var chu = el('div', 'na-qc-the-chu');
-                chu.appendChild(el('div', 'na-qc-the-ten', m.vi));
-                if (m.zh) chu.appendChild(el('div', 'na-qc-the-trung', m.zh));
-                the.appendChild(chu);
-                if (/^(canh|soup)/i.test(m.vi)) the.appendChild(el('span', 'na-qc-nhan-nho', 'Canh'));
-                luoi.appendChild(the);
-            });
+            mon.forEach(function (m, j) { luoi.appendChild(veThe(m, n, MAU[(i + j) % MAU.length])); });
             muc.appendChild(luoi);
             frag.appendChild(muc);
         });
 
-        if (!soHien) frag.appendChild(el('div', 'na-trang-thai', 'Không tìm thấy món nào khớp "' + trangThai.tuKhoa + '".'));
+        if (!soHien) frag.appendChild(el('div', 'na-trang-thai', trangThai.tuKhoa ? 'Không tìm thấy món nào khớp "' + trangThai.tuKhoa + '".' : 'Chưa có món nào.'));
         khung.replaceChildren(frag);
     }
 
     function veLai() { veChip(dsNhom(trangThai.loai)); veMon(); }
+
+    async function taiMon() {
+        khung.replaceChildren(el('div', 'na-trang-thai', 'Đang tải danh sách món…'));
+        var kq;
+        try {
+            var res = await fetch('/NhaAn/MonAn', { headers: { 'Accept': 'application/json' } });
+            kq = res.ok ? await res.json() : { thanhCong: false, thongBao: 'Máy chủ trả lỗi ' + res.status + '.' };
+        } catch (e) { kq = { thanhCong: false, thongBao: 'Mất kết nối máy chủ, thử lại sau.' }; }
+        if (!kq.thanhCong) { khung.replaceChildren(el('div', 'na-trang-thai loi', kq.thongBao)); return; }
+        trangThai.dsMon = kq.duLieu;
+        // Cho nha-an-dat-mon.js tra món theo id khi bấm + (tên, giá mới nhất)
+        window.NHA_AN_MON = {};
+        kq.duLieu.forEach(function (m) { window.NHA_AN_MON[m.idMon] = m; });
+        veSoLieu();
+        veLai();
+    }
 
     document.addEventListener('click', function (e) {
         var loai = e.target.closest('[data-qc-loai]');
@@ -154,6 +186,8 @@
         henTim = setTimeout(function () { trangThai.tuKhoa = gt; veMon(); }, 150);
     });
 
-    veSoLieu();
-    veLai();
+    // Quản lý sửa món ở tab Quản lý món → tải lại trưng bày
+    document.addEventListener('na:mon-doi', taiMon);
+
+    taiMon();
 })();

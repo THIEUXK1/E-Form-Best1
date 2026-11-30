@@ -89,6 +89,8 @@
         // Thanh chọn tuần chỉ dùng cho Thực đơn / Sửa thực đơn
         document.getElementById('na-thanh-tuan').hidden = tab !== 'tuan' && tab !== 'quanly';
         if (history.replaceState) history.replaceState(null, '', tab === 'tuan' ? location.pathname : '#' + tab);
+        // Báo cho nha-an-dat-mon.js tải dữ liệu tab Hoá đơn / Duyệt tài khoản khi mở
+        document.dispatchEvent(new CustomEvent('na:tab', { detail: tab }));
         ve();
     }
 
@@ -315,6 +317,7 @@
     });
 
     var tabDau = location.hash.replace('#', '');
-    chonTab(tabDau === 'datdoan' || (laQuanLy && tabDau === 'quanly') ? tabDau : 'tuan');
+    // Tab không tồn tại (vd. #duyet với người thường) → chonTab tự về Thực đơn
+    chonTab(tabDau || 'tuan');
     taiTuan(null);
 })();

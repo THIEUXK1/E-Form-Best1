@@ -232,6 +232,16 @@ public partial class ITFormContext : DbContext
 
     public virtual DbSet<NaLichSu> NaLichSus { get; set; }
 
+    // Đặt món + tài khoản đặt món (quản lý duyệt) — bảng tạo bằng .claude/plans/sql/na-dat-mon-20261130.sql
+    public virtual DbSet<NaTaiKhoan> NaTaiKhoans { get; set; }
+
+    public virtual DbSet<NaDonDat> NaDonDats { get; set; }
+
+    public virtual DbSet<NaDonDatChiTiet> NaDonDatChiTiets { get; set; }
+
+    // Danh sách món + giá — bảng tạo bằng .claude/plans/sql/na-mon-an-20261130.sql
+    public virtual DbSet<NaMonAn> NaMonAns { get; set; }
+
     public virtual DbSet<KkCcdcMuonTra> KkCcdcMuonTras { get; set; }
 
     public virtual DbSet<KkCongCuDungCu> KkCongCuDungCus { get; set; }
