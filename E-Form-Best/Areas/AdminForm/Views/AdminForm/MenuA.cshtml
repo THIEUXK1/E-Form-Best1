@@ -33,7 +33,7 @@
     <link rel="stylesheet" href="~/css/hieu-ung-mua.css?v=21" />
     <script src="~/js/hieu-ung-mua.js?v=202611271000"></script>
     <script src="~/js/menu-tai-khoan.js?v=1" defer></script>
-    <link rel="stylesheet" href="~/css/he-thong-lien-quan.css?v=10" />
+    <link rel="stylesheet" href="~/css/he-thong-lien-quan.css?v=12" />
     <script src="~/js/he-thong-lien-quan.js?v=3" defer></script>
 
     <style>
@@ -345,14 +345,18 @@
                 <span style="font-size: 28px; font-weight: 800; letter-spacing: 2px;">HR</span>
                 <small style="font-size: 11px; opacity: 0.7; margin-top: 5px; text-transform: uppercase;">Human Resource</small>
             </a>
-            @* Thẻ con Nhà ăn — mở /NhaAn (link từ appsettings NhaAn:Url), mọi người đã đăng nhập đều thấy *@
-            @if (User?.Identity?.IsAuthenticated == true &&!string.IsNullOrWhiteSpace(ViewBag.NhaAnUrl as string))
-            {
-                <a class="nut-nha-an" href="@ViewBag.NhaAnUrl" title="Thực đơn nhà ăn hôm nay và cả tuần">
-                    <i class="fa fa-cutlery"></i>
-                    <span>@ViewBag.NhaAnTen</span>
-                </a>
-            }
+            @* Hàng cờ con của HR (treo dưới thẻ HR): cờ nhỏ chỉ có biểu tượng, rê chuột mới mở rộng hiện chữ.
+               Thêm cờ mới = thêm 1 thẻ <a class="co-con"> vào hàng này. *@
+            <div class="hang-co">
+                @* Cờ Nhà ăn — mở /NhaAn (link từ appsettings NhaAn:Url), mọi người đã đăng nhập đều thấy *@
+                @if (User?.Identity?.IsAuthenticated == true &&!string.IsNullOrWhiteSpace(ViewBag.NhaAnUrl as string))
+                {
+                    <a class="co-con co-nha-an" href="@ViewBag.NhaAnUrl" title="Nhà ăn — thực đơn, đặt món">
+                        <i class="fa fa-cutlery"></i>
+                        <span>@ViewBag.NhaAnTen</span>
+                    </a>
+                }
+            </div>
             </div>
 
             @* Khối SHD *@
