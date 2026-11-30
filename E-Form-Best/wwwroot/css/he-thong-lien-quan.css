@@ -91,7 +91,12 @@
 .hang-co {
     display: flex; justify-content: center; align-items: flex-start; gap: 6px;
     width: 160px; height: 76px; margin-top: -1px;
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
+/* Thẻ HR nhô lên 15px khi rê chuột → hàng cờ nhô theo cùng nhịp (cùng transition với .menu-card);
+   rê vào cờ thì thẻ HR cũng nhô để cả khối luôn dính liền. */
+.cot-hr:hover > .menu-card,
+.cot-hr:hover > .hang-co { transform: translateY(-15px); }
 
 /* Cờ con đuôi én, nhỏ chỉ có biểu tượng; rê chuột → dài + rộng ra, hiện chữ, đung đưa.
    Nền vẽ ở ::before (clip-path) để drop-shadow của thẻ <a> không bị cắt. */
