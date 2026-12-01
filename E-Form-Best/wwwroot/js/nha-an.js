@@ -71,14 +71,46 @@
         return trangThai.duLieu.thucDon.find(function (o) { return o.ngay === ngay && o.ca === ca; }) || null;
     }
 
+    // Tách 1 bữa thành nhiều thực đơn (suất) theo cách nhà ăn hay gõ:
+    //   "TĐ 1:" / "TĐ 2: Bánh đa cua" / "Thực đơn 3" / "1. Thịt kho trứng" → mở thực đơn mới
+    //   dòng khác kết thúc bằng ":" → nhãn nhóm tự đặt; còn lại là món của thực đơn đang mở.
+    var RE_TD_SO = /^(?:TĐ|TD|Thực\s*đơn|Thuc\s*don|Menu|Suất|Suat)\s*(\d+)\s*[:.\-–]?\s*(.*)$/i;
+    var RE_SO_THU_TU = /^(\d+)\s*[.)]\s*(.+)$/;
+    function tachThucDon(chu) {
+        var nhom = [], hienTai = null;
+        function moNhom(nhan) { hienTai = { nhan: nhan, mon: [] }; nhom.push(hienTai); }
+        chu.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (dong) {
+            var m = dong.match(RE_TD_SO) || dong.match(RE_SO_THU_TU);
+            if (m) { moNhom('Thực đơn ' + m[1]); if (m[2]) hienTai.mon.push(m[2]); return; }
+            if (/:\s*$/.test(dong)) { moNhom(dong.replace(/\s*:\s*$/, '')); return; }
+            if (!hienTai) moNhom(null);
+            hienTai.mon.push(dong);
+        });
+        return nhom.filter(function (n) { return n.mon.length || n.nhan; });
+    }
+
     function dsMon(td, lop) {
         if (!td) return el('div', 'na-mon-trong', 'Chưa có thực đơn');
-        var ul = el('ul', lop || 'na-mon');
-        td.monAn.split('\n').forEach(function (m) {
-            // Dòng kết thúc bằng ":" (vd "TĐ 1:") là nhãn nhóm món, không phải món
-            ul.appendChild(el('li', /:\s*$/.test(m) ? 'nhom' : null, m));
+        var nhom = tachThucDon(td.monAn);
+        var veUl = function (ds) {
+            var ul = el('ul', lop || 'na-mon');
+            ds.forEach(function (m) { ul.appendChild(el('li', null, m)); });
+            return ul;
+        };
+        // 1 thực đơn không nhãn → danh sách thường như cũ
+        if (nhom.length <= 1 && !(nhom[0] && nhom[0].nhan)) return veUl(nhom[0] ? nhom[0].mon : []);
+        // Nhiều thực đơn → mỗi thực đơn 1 ô riêng, tách biệt
+        var khung = el('div', 'na-td-nhom');
+        khung.dataset.soTd = nhom.length;
+        nhom.forEach(function (n, i) {
+            var o = el('div', 'na-td');
+            var dau = el('div', 'na-td-nhan');
+            var so = (n.nhan || '').match(/(\d+)\s*$/);
+            dau.append(el('span', 'na-td-so', so ? so[1] : (n.nhan ? '•' : '★')), el('span', null, n.nhan || 'Món chung'));
+            o.append(dau, n.mon.length ? veUl(n.mon) : el('div', 'na-mon-trong', '—'));
+            khung.appendChild(o);
         });
-        return ul;
+        return khung;
     }
 
     // Biểu tượng theo mã bữa; màu theo vị trí bữa trong cấu hình (mã lạ vẫn có màu)
@@ -158,7 +190,10 @@
             ten.append(el('span', 'na-ca-icon', bieuTuongCa(ca)), el('span', null, ca.ten));
             tieuDe.appendChild(ten);
             if (ca.gioAn) tieuDe.appendChild(el('span', 'na-hn-gio', ca.gioAn));
-            o.append(tieuDe, dsMon(td, 'na-hn-mon'));
+            var mon = dsMon(td, 'na-hn-mon');
+            // Bữa có nhiều thực đơn được chia rộng hơn để các ô thực đơn nằm ngang hàng
+            if (mon.dataset.soTd) { o.style.flexGrow = Math.min(+mon.dataset.soTd, 3); o.classList.add('nhieu-td'); }
+            o.append(tieuDe, mon);
             if (td && td.ghiChu) o.appendChild(el('div', 'na-ghi-chu-bua', td.ghiChu));
             luoi.appendChild(o);
         });
@@ -270,6 +305,8 @@
         ta.maxLength = 1000;
         ta.placeholder = 'Mỗi dòng một món…\nVD: TĐ 1:\nThịt kho trứng';
         ta.value = td ? td.monAn : '';
+        // Ô gốc giữ chuỗi gửi server; người dùng sửa trên các ô thực đơn tách riêng (veTd/dongBo)
+        ta.hidden = true;
         var gc = el('input');
         gc.name = 'ghiChu';
         gc.maxLength = 500;
@@ -282,15 +319,114 @@
         nut.dataset.luuThucDon = '1';
         nut.append(icon('fa-check'), document.createTextNode(' Lưu'));
         chan.appendChild(nut);
-        khung.append(tren, ta, gc, chan);
+        khung.append(tren, ta, el('div', 'na-td-ds'), gc, chan);
+        veTd(khung);
         o.appendChild(khung);
         return o;
+    }
+
+    // ----- Sửa từng thực đơn trong 1 bữa (TĐ 1 / TĐ 2 / TĐ 3) -----
+    function laNhanMacDinh(nhan) { return /^Thực đơn \d+$/.test(nhan || ''); }
+
+    function veMotTd(nhan, mon, coNhieu) {
+        var o = el('div', 'na-td-sua');
+        if (coNhieu) {
+            var dau = el('div', 'na-td-sua-dau');
+            dau.appendChild(el('span', 'na-td-so'));
+            var ten = el('input', 'na-td-ten');
+            ten.maxLength = 60;
+            ten.placeholder = 'Tên thực đơn';
+            ten.value = nhan || '';
+            var xoa = el('button', 'na-td-xoa');
+            xoa.type = 'button';
+            xoa.title = 'Bỏ thực đơn này';
+            xoa.dataset.tdXoa = '1';
+            xoa.appendChild(icon('fa-times'));
+            dau.append(ten, xoa);
+            o.appendChild(dau);
+        }
+        var ta = el('textarea', 'na-td-mon');
+        ta.maxLength = 1000;
+        ta.placeholder = coNhieu ? 'Mỗi dòng một món…' : 'Mỗi dòng một món…\nNhiều suất → bấm "Thêm thực đơn"';
+        ta.value = mon.join('\n');
+        o.appendChild(ta);
+        return o;
+    }
+
+    // Dựng lại các ô thực đơn từ chuỗi gốc (lúc vẽ bảng, sau khi chép hôm trước)
+    function veTd(khung) {
+        var nhom = tachThucDon(khung.querySelector('[name="monAn"]').value);
+        if (!nhom.length) nhom = [{ nhan: null, mon: [] }];
+        var coNhieu = nhom.length > 1 || !!nhom[0].nhan;
+        var ds = khung.querySelector('.na-td-ds');
+        ds.replaceChildren();
+        nhom.forEach(function (n, i) { ds.appendChild(veMotTd(n.nhan || (coNhieu ? 'Thực đơn ' + (i + 1) : ''), n.mon, coNhieu)); });
+        var them = el('button', 'na-td-them');
+        them.type = 'button';
+        them.dataset.tdThem = '1';
+        them.append(icon('fa-plus'), document.createTextNode(' Thêm thực đơn'));
+        ds.appendChild(them);
+        danhSoTd(khung);
+    }
+
+    function danhSoTd(khung) {
+        khung.querySelectorAll('.na-td-sua').forEach(function (o, i) {
+            var so = o.querySelector('.na-td-so');
+            if (so) so.textContent = i + 1;
+        });
+    }
+
+    // Gom các ô thực đơn thành chuỗi gửi server: "Thực đơn 1:\nmón\nmón\nThực đơn 2:\n…"
+    // (đúng định dạng tachThucDon đọc lại; thực đơn chưa có món thì bỏ qua)
+    function dongBo(khung) {
+        var cac = Array.from(khung.querySelectorAll('.na-td-sua'));
+        var dong = [];
+        cac.forEach(function (o, i) {
+            var mon = o.querySelector('.na-td-mon').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+            if (!mon.length) return;
+            var ten = o.querySelector('.na-td-ten');
+            if (ten) dong.push((ten.value.trim() || 'Thực đơn ' + (i + 1)).replace(/\s*:\s*$/, '') + ':');
+            dong = dong.concat(mon);
+        });
+        khung.querySelector('[name="monAn"]').value = dong.join('\n');
+    }
+
+    function themTd(nut) {
+        var khung = nut.closest('.na-o-sua');
+        var ds = khung.querySelector('.na-td-ds');
+        var cac = ds.querySelectorAll('.na-td-sua');
+        // Đang là 1 danh sách thường → chuyển thành "Thực đơn 1" rồi thêm "Thực đơn 2"
+        if (cac.length === 1 && !cac[0].querySelector('.na-td-ten')) {
+            var monCu = cac[0].querySelector('.na-td-mon').value.split('\n');
+            cac[0].replaceWith(veMotTd('Thực đơn 1', monCu, true));
+        }
+        var n = ds.querySelectorAll('.na-td-sua').length + 1;
+        var moi = veMotTd('Thực đơn ' + n, [], true);
+        ds.insertBefore(moi, nut);
+        danhSoTd(khung);
+        dongBo(khung);
+        moi.querySelector('.na-td-mon').focus();
+    }
+
+    function xoaTd(nut) {
+        var o = nut.closest('.na-td-sua');
+        var khung = o.closest('.na-o-sua');
+        if (o.querySelector('.na-td-mon').value.trim() && !confirm('Bỏ thực đơn này cùng các món trong đó?')) return;
+        o.remove();
+        var con = khung.querySelectorAll('.na-td-sua');
+        // Đánh lại số cho các thực đơn mang tên mặc định
+        con.forEach(function (x, i) { var t = x.querySelector('.na-td-ten'); if (t && laNhanMacDinh(t.value)) t.value = 'Thực đơn ' + (i + 1); });
+        dongBo(khung);
+        if (!con.length) veTd(khung);
+        else danhSoTd(khung);
+        danhDauDoi(khung);
     }
 
     function capNhatO(khung) {
         var chu = khung.querySelector('[name="monAn"]').value;
         var n = soMon(chu);
-        khung.querySelector('.na-o-so').textContent = n ? n + ' món' : 'Trống';
+        var soTd = tachThucDon(chu).filter(function (x) { return x.nhan; }).length;
+        khung.querySelector('.na-o-so').textContent = !n ? 'Trống' : (soTd > 1 ? soTd + ' thực đơn · ' : '') + n + ' món';
         khung.classList.toggle('trong', !chu.trim());
     }
 
@@ -321,8 +457,9 @@
         if (ta.value.trim() && ta.value !== monTruoc && !confirm('Thay món đang có bằng món của hôm trước?')) return;
         ta.value = monTruoc;
         khung.querySelector('[name="ghiChu"]').value = nguon.querySelector('[name="ghiChu"]').value;
+        veTd(khung);
         danhDauDoi(khung);
-        ta.focus();
+        khung.querySelector('.na-td-mon').focus();
     }
 
     // Trả true nếu lưu xong (để "Lưu tất cả" biết dừng khi gặp lỗi)
@@ -404,13 +541,17 @@
         var nut;
         if ((nut = t.closest('[data-luu-thuc-don]'))) { luuThucDon(nut); return; }
         if ((nut = t.closest('[data-chep-hom-truoc]'))) { chepHomTruoc(nut); return; }
+        if ((nut = t.closest('[data-td-them]'))) { themTd(nut); danhDauDoi(nut.closest('.na-o-sua')); return; }
+        if ((nut = t.closest('[data-td-xoa]'))) { xoaTd(nut); return; }
         if ((nut = t.closest('#na-luu-tat-ca'))) { luuTatCa(nut); return; }
         if ((nut = t.closest('#na-chep-tuan'))) { chepTuan(nut); return; }
     });
 
     document.addEventListener('input', function (e) {
         var khung = e.target.closest('.na-o-sua');
-        if (khung) danhDauDoi(khung);
+        if (!khung) return;
+        if (e.target.closest('.na-td-ds')) dongBo(khung);
+        danhDauDoi(khung);
     });
 
     document.addEventListener('keydown', function (e) {
