@@ -1,0 +1,137 @@
+/* Thiết kế sơ đồ (/ThietKeSoDo): trang vẽ toàn màn hình dựng giống ứng dụng draw.io —
+   đầu trang trắng có logo xanh dương, tên sơ đồ sửa tại chỗ, nút Chia sẻ xanh nhạt; trình vẽ draw.io ở iframe bên dưới. */
+
+.tksd-ve-body {
+    margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    background: #fff; color: #1f2937; font-family: Helvetica, Arial, "Segoe UI", sans-serif; font-size: 13px;
+}
+
+/* ---- Đầu trang ---- */
+/* Như draw.io: logo cao bằng 2 hàng (tên sơ đồ + hàng menu của iframe) → logo đặt tuyệt đối, đè xuống
+   phần đầu iframe; hàng menu trong iframe được thụt trái 56px (CSS chèn từ thiet-ke-so-do-ve.js). */
+.tksd-dau {
+    position: relative; z-index: 20; flex: 0 0 auto; height: 34px; padding: 0 10px 0 60px;
+    display: flex; align-items: flex-end; gap: 10px; background: #f1f3f4; /* cùng màu nền giao diện draw.io bên dưới */
+}
+.tksd-logo {
+    position: absolute; left: 10px; top: 10px; width: 40px; height: 40px; border: 0; border-radius: 4px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    background: #1a73e8; color: #fff; font-size: 21px;
+}
+.tksd-logo:hover { background: #1557b0; }
+.tksd-logo .icon-thiet-ke-so-do { width: 28px; height: 28px; }
+.tksd-dau-giua { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; align-self: flex-end; }
+.tksd-dau-phai { align-self: center; margin-top: 14px; }
+.tksd-ten {
+    min-width: 120px; max-width: 50vw; width: 40ch; padding: 1px 6px; margin-left: -6px;
+    font: 18px Helvetica, Arial, sans-serif; color: #000; background: transparent;
+    border: 1px solid transparent; border-radius: 4px; text-overflow: ellipsis;
+}
+.tksd-ten:not([readonly]):hover { border-color: #dadce0; }
+.tksd-ten:focus { outline: none; border-color: #4f8ef7; background: #fff; }
+.tksd-nut-nhat:hover, .tksd-nut-nha:hover { background: #e3e5e8 !important; }
+.tksd-ten[readonly] { cursor: default; }
+.tksd-nhan-chi-xem { flex-shrink: 0; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #eef2f7; color: #475569; }
+.tksd-trang-thai { font-size: 12px; color: #80868b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tksd-trang-thai.dang { color: #1a73e8; }
+.tksd-trang-thai.tot { color: #188038; }
+.tksd-trang-thai.chua { color: #b06000; }
+.tksd-trang-thai.loi { color: #d93025; }
+
+.tksd-dau-phai { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.tksd-nut-nhat {
+    height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px;
+    font: inherit; color: #3c4043; text-decoration: none; cursor: pointer;
+    background: transparent; border: 1px solid transparent; border-radius: 4px;
+}
+.tksd-nut-nhat:hover { background: #f1f3f4; color: #000; text-decoration: none; }
+.tksd-nut-chia-se {
+    height: 32px; padding: 0 14px; display: inline-flex; align-items: center; gap: 7px;
+    font: 600 14px Helvetica, Arial, sans-serif; color: #1a5fb4; cursor: pointer;
+    background: #d3e6fb; border: 0; border-radius: 4px;
+}
+.tksd-nut-chia-se:hover { background: #c2dcf9; }
+.tksd-nut-nha {
+    width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+    color: #5f6368; text-decoration: none; border-radius: 4px; font-size: 16px;
+}
+.tksd-nut-nha:hover { background: #f1f3f4; color: #000; }
+
+/* ---- Hộp Chia sẻ (thả xuống dưới nút) ---- */
+.tksd-chia-se {
+    position: absolute; top: 52px; right: 46px; z-index: 30; width: 360px; padding: 16px;
+    background: #fff; border: 1px solid #dadce0; border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+}
+.tksd-chia-se[hidden] { display: none; }
+.tksd-chia-se-tieu-de { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+.tksd-chia-se-dong { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; margin-bottom: 12px; line-height: 1.35; }
+.tksd-chia-se-dong input { margin-top: 2px; }
+.tksd-chia-se-dong small { color: #80868b; }
+.tksd-chia-se-link { display: flex; gap: 6px; }
+.tksd-chia-se-link input {
+    flex: 1; min-width: 0; height: 30px; padding: 0 8px; font: inherit; color: #3c4043;
+    border: 1px solid #dadce0; border-radius: 4px; background: #f8f9fa;
+}
+.tksd-chia-se-link .tksd-nut-nhat { border-color: #dadce0; }
+.tksd-chia-se-ghi-chu { margin-top: 8px; font-size: 12px; color: #80868b; }
+.tksd-chia-se-ghi-chu:empty { display: none; }
+
+/* ---- Trình vẽ ---- */
+.tksd-khung { flex: 1 1 auto; width: 100%; border: 0; display: block; }
+
+/* ---- Hộp Mở sơ đồ ---- */
+.tksd-nen-hop {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+}
+.tksd-nen-hop[hidden] { display: none; }
+.tksd-hop {
+    width: min(1000px, 92vw); height: min(680px, 86vh); display: flex; flex-direction: column;
+    background: #fff; border-radius: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); overflow: hidden;
+}
+.tksd-hop-dau { display: flex; align-items: center; gap: 18px; padding: 0 12px 0 20px; height: 52px; border-bottom: 1px solid #e8eaed; }
+.tksd-hop-tieu-de { font-size: 16px; font-weight: 700; }
+.tksd-tab { display: flex; gap: 2px; height: 100%; }
+.tksd-tab-nut {
+    border: 0; background: none; padding: 0 12px; height: 100%; font: inherit; color: #5f6368; cursor: pointer;
+    border-bottom: 3px solid transparent;
+}
+.tksd-tab-nut:hover { color: #000; }
+.tksd-tab-nut.active { color: #1a73e8; border-bottom-color: #1a73e8; font-weight: 700; }
+.tksd-hop-dong {
+    margin-left: auto; width: 32px; height: 32px; border: 0; border-radius: 4px; background: none;
+    color: #5f6368; cursor: pointer; font-size: 16px;
+}
+.tksd-hop-dong:hover { background: #f1f3f4; color: #000; }
+.tksd-hop-than { flex: 1; overflow: auto; padding: 18px 20px; background: #f8f9fa; }
+
+.tksd-trang-thai-ds { color: #80868b; padding: 60px 0; text-align: center; }
+.tksd-luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.tksd-the {
+    display: flex; flex-direction: column; background: #fff; border: 1px solid #e0e3e7; border-radius: 6px;
+    overflow: hidden; transition: box-shadow 0.15s, border-color 0.15s;
+}
+.tksd-the:hover { border-color: #8ab4f8; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08); }
+.tksd-the-anh {
+    display: flex; align-items: center; justify-content: center; height: 130px; padding: 8px;
+    background: #fff; border-bottom: 1px solid #eef0f2;
+}
+.tksd-the-anh img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.tksd-the-trong { font-size: 40px; color: #dadce0; }
+.tksd-the-than { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; }
+.tksd-the-ten { font-weight: 700; color: #202124; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tksd-the-ten:hover { color: #1a73e8; }
+.tksd-the-phu { font-size: 11px; color: #80868b; }
+.tksd-nhan-cong-khai { align-self: flex-start; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: #e6f4ea; color: #137333; }
+.tksd-the-nut { display: flex; gap: 4px; margin-top: 4px; }
+.tksd-nut-nho { width: 28px; height: 26px; border: 1px solid #dadce0; border-radius: 4px; background: #fff; color: #5f6368; cursor: pointer; }
+.tksd-nut-nho:hover { border-color: #1a73e8; color: #1a73e8; }
+.tksd-nut-do:hover { border-color: #d93025; color: #d93025; }
+.tksd-nut-nho:disabled { opacity: 0.5; cursor: wait; }
+.tksd-the-loi { font-size: 11px; color: #d93025; }
+.tksd-the-loi:empty { display: none; }
+
+@media (max-width: 760px) {
+    .tksd-trang-thai { display: none; }
+    .tksd-chia-se { right: 8px; width: calc(100vw - 16px); }
+}

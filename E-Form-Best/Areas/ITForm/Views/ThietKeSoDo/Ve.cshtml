@@ -1,0 +1,86 @@
+@{
+    // Toàn màn hình, không dùng _Layout: dựng giống ứng dụng draw.io (tên sơ đồ + nút Chia sẻ ở đầu, trình vẽ bên dưới).
+    Layout = null;
+    var idSoDo = ViewBag.IdSoDo as int? ?? 0;
+    var duocSua = ViewBag.DuocSua as bool? ?? false;
+    var congKhai = ViewBag.CongKhai as bool? ?? false;
+    var laQuanTri = ViewBag.LaQuanTri as bool? ?? false;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewBag.Ten - Thiết kế sơ đồ</title>
+    @* Favicon = cùng icon lưu đồ trên nền xanh dương (thay icon draw.io) *@
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%231a73e8'/%3E%3Cg transform='translate(3 3) scale(.75)' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='1.8' width='8' height='5' rx='1.2'/%3E%3Cpath d='M12 6.8v2.6M12 9.4l3.4 3.4-3.4 3.4-3.4-3.4zM8.6 12.8H5v4M15.4 12.8H19v4'/%3E%3Crect x='2' y='16.8' width='6' height='5.2' rx='1.2'/%3E%3Crect x='16' y='16.8' width='6' height='5.2' rx='1.2'/%3E%3C/g%3E%3C/svg%3E">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=7">
+</head>
+<body class="tksd-ve-body">
+    @Html.AntiForgeryToken()
+
+    <header class="tksd-dau">
+        <button type="button" class="tksd-logo" id="tksd-nut-logo" title="Mở sơ đồ khác">
+            @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_IconThietKeSoDo.cshtml")
+        </button>
+        <div class="tksd-dau-giua">
+            <input type="text" class="tksd-ten" id="tksd-ten" value="@ViewBag.Ten" maxlength="200" spellcheck="false"
+                   title="@(duocSua ? "Bấm để đổi tên" : "")" @(duocSua ? "" : "readonly")>
+            @if (!duocSua)
+            {
+                <span class="tksd-nhan-chi-xem"><i class="fa fa-eye"></i> Chỉ xem</span>
+            }
+            <span class="tksd-trang-thai" id="tksd-trang-thai">Đang mở trình vẽ...</span>
+        </div>
+        <div class="tksd-dau-phai">
+            <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
+            <a href="/ThietKeSoDo" class="tksd-nut-nhat" title="Sơ đồ trống mới"><i class="fa fa-file-o"></i> Mới</a>
+            <button type="button" class="tksd-nut-chia-se" id="tksd-nut-chia-se"><i class="fa fa-user-plus"></i> Chia sẻ</button>
+            <a href="/" class="tksd-nut-nha" title="Về trang chủ E-Form"><i class="fa fa-home"></i></a>
+        </div>
+
+        @* Hộp Chia sẻ: thả xuống dưới nút, giống popup chia sẻ của draw.io *@
+        <div class="tksd-chia-se" id="tksd-hop-chia-se" hidden>
+            <div class="tksd-chia-se-tieu-de">Chia sẻ sơ đồ</div>
+            <label class="tksd-chia-se-dong">
+                <input type="checkbox" id="tksd-cong-khai" @(congKhai ? "checked" : "") @(duocSua ? "" : "disabled")>
+                <span>Mọi người đăng nhập E-Form xem được <small>(chỉ xem, không sửa)</small></span>
+            </label>
+            <div class="tksd-chia-se-link">
+                <input type="text" id="tksd-link" readonly>
+                <button type="button" class="tksd-nut-nhat" id="tksd-chep-link"><i class="fa fa-link"></i> Chép link</button>
+            </div>
+            <div class="tksd-chia-se-ghi-chu" id="tksd-chia-se-ghi-chu"></div>
+        </div>
+    </header>
+
+    <iframe id="tksd-khung" class="tksd-khung" title="Trình vẽ sơ đồ"
+            data-id="@idSoDo" data-duoc-sua="@(duocSua ? "1" : "0")" data-cong-khai="@(congKhai ? "1" : "0")"></iframe>
+
+    @* Hộp Mở: danh sách sơ đồ (thay trang lưới cũ) *@
+    <div class="tksd-nen-hop" id="tksd-hop-mo" hidden>
+        <div class="tksd-hop" role="dialog" aria-label="Mở sơ đồ">
+            <div class="tksd-hop-dau">
+                <span class="tksd-hop-tieu-de">Mở sơ đồ</span>
+                <div class="tksd-tab" role="tablist">
+                    <button type="button" class="tksd-tab-nut active" data-pham-vi="cua-toi">Của tôi</button>
+                    <button type="button" class="tksd-tab-nut" data-pham-vi="cong-khai">Được chia sẻ</button>
+                    @if (laQuanTri)
+                    {
+                        <button type="button" class="tksd-tab-nut" data-pham-vi="tat-ca">Tất cả</button>
+                    }
+                </div>
+                <button type="button" class="tksd-hop-dong" id="tksd-dong-mo" title="Đóng"><i class="fa fa-times"></i></button>
+            </div>
+            <div class="tksd-hop-than">
+                <div class="tksd-trang-thai-ds" id="tksd-trang-thai-ds">Đang tải...</div>
+                <div class="tksd-luoi" id="tksd-luoi"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/js/thiet-ke-so-do.js?v=4"></script>
+    <script src="~/js/thiet-ke-so-do-ve.js?v=4"></script>
+</body>
+</html>

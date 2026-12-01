@@ -130,6 +130,12 @@
 /* Đang mở 1 cờ thì các cờ khác trong hàng mờ đi cho cờ đang chỉ nổi bật */
 .hang-co:hover .co-con:not(:hover) { opacity: 0.7; }
 
+/* Cờ Thiết kế sơ đồ (dưới thẻ IT): tông xanh cho hợp mảng IT, chữ dài hơn nên mở rộng hơn */
+.co-so-do { --co-a: #22c3ee; --co-b: #2563eb; --co-dau: #0e7490; --co-bong: rgba(34, 195, 238, 0.45); }
+.co-so-do .icon-thiet-ke-so-do { width: 19px; height: 19px; flex-shrink: 0; }
+.co-so-do:hover, .co-so-do:focus-visible { width: 170px; }
+.co-so-do:hover span, .co-so-do:focus-visible span { max-width: 130px; }
+
 @keyframes co-con-bay {
     0%, 100% { transform: rotate(0deg) skewX(0deg); }
     25% { transform: rotate(-2deg) skewX(1.5deg); }

@@ -227,6 +227,10 @@ public partial class ITFormContext : DbContext
 
     public virtual DbSet<KkHeThongSuCoLichSu> KkHeThongSuCoLichSus { get; set; }
 
+    public virtual DbSet<ItSoDoThietKe> ItSoDoThietKes { get; set; }
+
+    public virtual DbSet<ItSoDoThietKeLichSu> ItSoDoThietKeLichSus { get; set; }
+
     // Phân hệ Nhà ăn (/NhaAn) — bảng tạo bằng .claude/plans/sql/na-nha-an-20261127.sql
     public virtual DbSet<NaThucDon> NaThucDons { get; set; }
 
