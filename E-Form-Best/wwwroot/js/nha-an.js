@@ -74,9 +74,16 @@
     function dsMon(td, lop) {
         if (!td) return el('div', 'na-mon-trong', 'Chưa có thực đơn');
         var ul = el('ul', lop || 'na-mon');
-        td.monAn.split('\n').forEach(function (m) { ul.appendChild(el('li', null, m)); });
+        td.monAn.split('\n').forEach(function (m) {
+            // Dòng kết thúc bằng ":" (vd "TĐ 1:") là nhãn nhóm món, không phải món
+            ul.appendChild(el('li', /:\s*$/.test(m) ? 'nhom' : null, m));
+        });
         return ul;
     }
+
+    // Biểu tượng theo mã bữa; màu theo vị trí bữa trong cấu hình (mã lạ vẫn có màu)
+    var BIEU_TUONG_CA = { SANG: '🌅', TRUA: '☀️', TOI: '🌆', DEM: '🌙' };
+    function bieuTuongCa(ca) { return BIEU_TUONG_CA[ca.ma] || '🍽️'; }
 
     // ---------- Tab ----------
     function chonTab(tab) {
@@ -88,6 +95,8 @@
         if (tvQl) tvQl.hidden = tab !== 'quanly';
         // Thanh chọn tuần chỉ dùng cho Thực đơn / Sửa thực đơn
         document.getElementById('na-thanh-tuan').hidden = tab !== 'tuan' && tab !== 'quanly';
+        // Tab Thực đơn gói vừa 1 màn hình (CSS .na-vua-man), các tab khác cuộn bình thường
+        document.body.classList.toggle('na-vua-man', tab === 'tuan');
         if (history.replaceState) history.replaceState(null, '', tab === 'tuan' ? location.pathname : '#' + tab);
         // Báo cho nha-an-dat-mon.js tải dữ liệu tab Hoá đơn / Duyệt tài khoản khi mở
         document.dispatchEvent(new CustomEvent('na:tab', { detail: tab }));
@@ -141,11 +150,13 @@
         dau.append(trai, el('div', 'na-hn-bieu-tuong', '🍲'));
 
         var luoi = el('div', 'na-hn-luoi');
-        d.dsCa.forEach(function (ca) {
+        d.dsCa.forEach(function (ca, viTri) {
             var td = d.thucDonHomNay.find(function (x) { return x.ca === ca.ma; }) || null;
-            var o = el('div', 'na-hn-bua' + (td ? '' : ' trong'));
+            var o = el('div', 'na-hn-bua na-mau-ca-' + (viTri % 4) + (td ? '' : ' trong'));
             var tieuDe = el('div', 'na-hn-bua-ten');
-            tieuDe.appendChild(el('span', null, ca.ten));
+            var ten = el('span', 'na-hn-bua-nhan');
+            ten.append(el('span', 'na-ca-icon', bieuTuongCa(ca)), el('span', null, ca.ten));
+            tieuDe.appendChild(ten);
             if (ca.gioAn) tieuDe.appendChild(el('span', 'na-hn-gio', ca.gioAn));
             o.append(tieuDe, dsMon(td, 'na-hn-mon'));
             if (td && td.ghiChu) o.appendChild(el('div', 'na-ghi-chu-bua', td.ghiChu));
@@ -165,17 +176,23 @@
             if (ngay === d.homNay) the.classList.add('hom-nay');
             if (ngay < d.homNay) the.classList.add('da-qua');
 
+            // Đầu ngày kiểu tờ lịch: số ngày to bên trái, thứ + tháng bên phải
             var dau = el('div', 'na-ngay-dau');
-            var thu = el('span', 'na-thu', thuCua(ngay));
-            if (ngay === d.homNay) thu.appendChild(el('span', 'na-nhan-hom-nay', 'Hôm nay'));
-            dau.append(thu, el('span', 'na-ngay-so', ddmm(ngay)));
+            var dm = ddmm(ngay).split('/');
+            var chu = el('div', 'na-ngay-chu');
+            chu.append(el('span', 'na-thu', thuCua(ngay)), el('span', 'na-ngay-so', 'Tháng ' + (+dm[1])));
+            dau.append(el('span', 'na-ngay-to', dm[0]), chu);
+            if (ngay === d.homNay) dau.appendChild(el('span', 'na-nhan-hom-nay', 'Hôm nay'));
             the.appendChild(dau);
 
-            d.dsCa.forEach(function (ca) {
+            d.dsCa.forEach(function (ca, viTri) {
                 var td = timThucDon(ngay, ca.ma);
-                var bua = el('div', 'na-bua');
+                var bua = el('div', 'na-bua na-mau-ca-' + (viTri % 4) + (td ? '' : ' trong'));
                 var bd = el('div', 'na-bua-dau');
-                bd.appendChild(el('span', 'na-bua-ten', ca.ten + (ca.gioAn ? ' · ' + ca.gioAn : '')));
+                var ten = el('span', 'na-bua-ten');
+                ten.append(el('span', 'na-ca-icon', bieuTuongCa(ca)), el('span', null, ca.ten));
+                bd.appendChild(ten);
+                if (ca.gioAn) bd.appendChild(el('span', 'na-bua-gio', ca.gioAn));
                 bua.append(bd, dsMon(td));
                 if (td && td.ghiChu) bua.appendChild(el('div', 'na-ghi-chu-bua', td.ghiChu));
                 the.appendChild(bua);
@@ -183,6 +200,8 @@
             frag.appendChild(the);
         }
         luoi.replaceChildren(frag);
+        // Số hàng (đầu ngày + từng bữa) để CSS chia subgrid: bữa cùng tên thẳng hàng giữa các ngày
+        luoi.style.setProperty('--so-hang', d.dsCa.length + 1);
     }
 
     // ---------- Sửa thực đơn (quản lý) ----------
@@ -191,61 +210,129 @@
         var bang = document.getElementById('na-bang-quan-ly');
         if (!bang) return;
         var tr = el('tr');
-        tr.appendChild(el('th', null, 'Bữa'));
+        tr.appendChild(el('th', 'na-ql-goc', 'Bữa ăn'));
         for (var i = 0; i < 7; i++) {
             var ngay = congNgay(d.tuNgay, i);
-            tr.appendChild(el('th', ngay === d.homNay ? 'hom-nay' : null, thuCua(ngay) + ' · ' + ddmm(ngay)));
+            var th = el('th', ngay === d.homNay ? 'hom-nay' : (ngay < d.homNay ? 'da-qua' : null));
+            var dm = ddmm(ngay).split('/');
+            var dau = el('div', 'na-ql-ngay');
+            var chu = el('div', 'na-ngay-chu');
+            chu.append(el('span', 'na-thu', thuCua(ngay)), el('span', 'na-ngay-so', 'Tháng ' + (+dm[1])));
+            dau.append(el('span', 'na-ngay-to', dm[0]), chu);
+            if (ngay === d.homNay) dau.appendChild(el('span', 'na-nhan-hom-nay', 'Hôm nay'));
+            th.appendChild(dau);
+            tr.appendChild(th);
         }
         var thead = el('thead');
         thead.appendChild(tr);
 
         var tbody = el('tbody');
-        d.dsCa.forEach(function (ca) {
-            var hang = el('tr');
-            var thCa = el('th', null, ca.ten);
-            if (ca.gioAn) thCa.appendChild(el('small', null, ca.gioAn));
+        d.dsCa.forEach(function (ca, viTri) {
+            var hang = el('tr', 'na-mau-ca-' + (viTri % 4));
+            var thCa = el('th', 'na-ql-ca');
+            thCa.appendChild(el('span', 'na-ca-icon', bieuTuongCa(ca)));
+            thCa.appendChild(el('b', null, ca.ten));
+            if (ca.gioAn) thCa.appendChild(el('small', null, 'Ăn ' + ca.gioAn));
             hang.appendChild(thCa);
-            for (var i = 0; i < 7; i++) hang.appendChild(veOSua(congNgay(d.tuNgay, i), ca.ma));
+            for (var i = 0; i < 7; i++) hang.appendChild(veOSua(congNgay(d.tuNgay, i), ca.ma, i));
             tbody.appendChild(hang);
         });
         bang.replaceChildren(thead, tbody);
+        capNhatDemChuaLuu();
     }
 
-    function veOSua(ngay, ca) {
+    function soMon(chu) {
+        return chu.split('\n').filter(function (x) { return x.trim() && !/:\s*$/.test(x); }).length;
+    }
+
+    function veOSua(ngay, ca, thuTu) {
         var td = timThucDon(ngay, ca);
-        var o = el('td');
-        var khung = el('div', 'na-o-sua');
+        var homNay = trangThai.duLieu.homNay;
+        var o = el('td', ngay === homNay ? 'hom-nay' : (ngay < homNay ? 'da-qua' : null));
+        var khung = el('div', 'na-o-sua' + (td ? '' : ' trong'));
         khung.dataset.ngay = ngay;
         khung.dataset.ca = ca;
+
+        var tren = el('div', 'na-o-tren');
+        tren.appendChild(el('span', 'na-o-so', td ? soMon(td.monAn) + ' món' : 'Trống'));
+        // Chép cùng bữa của ngày liền trước (chỉ khi ngày trước nằm trong tuần đang xem)
+        if (thuTu > 0) {
+            var chep = el('button', 'na-o-chep');
+            chep.type = 'button';
+            chep.title = 'Lấy giống ngày hôm trước';
+            chep.dataset.chepHomTruoc = '1';
+            chep.append(icon('fa-files-o'), document.createTextNode(' Giống hôm trước'));
+            tren.appendChild(chep);
+        }
+
         var ta = el('textarea');
         ta.name = 'monAn';
         ta.maxLength = 1000;
-        ta.placeholder = 'Mỗi dòng một món…';
+        ta.placeholder = 'Mỗi dòng một món…\nVD: TĐ 1:\nThịt kho trứng';
         ta.value = td ? td.monAn : '';
         var gc = el('input');
         gc.name = 'ghiChu';
         gc.maxLength = 500;
-        gc.placeholder = 'Ghi chú (tuỳ chọn)';
+        gc.placeholder = '✎ Ghi chú (tuỳ chọn)';
         gc.value = td && td.ghiChu ? td.ghiChu : '';
         var chan = el('div', 'na-o-chan');
-        chan.appendChild(el('span'));
-        var nut = el('button', 'na-nut-nho na-nut-xanh');
+        chan.appendChild(el('span', 'na-o-trang-thai'));
+        var nut = el('button', 'na-o-luu');
         nut.type = 'button';
         nut.dataset.luuThucDon = '1';
-        nut.append(icon('fa-save'), document.createTextNode(' Lưu'));
+        nut.append(icon('fa-check'), document.createTextNode(' Lưu'));
         chan.appendChild(nut);
-        khung.append(ta, gc, chan);
+        khung.append(tren, ta, gc, chan);
         o.appendChild(khung);
         return o;
     }
 
-    async function luuThucDon(nut) {
+    function capNhatO(khung) {
+        var chu = khung.querySelector('[name="monAn"]').value;
+        var n = soMon(chu);
+        khung.querySelector('.na-o-so').textContent = n ? n + ' món' : 'Trống';
+        khung.classList.toggle('trong', !chu.trim());
+    }
+
+    function danhDauDoi(khung) {
+        khung.classList.add('da-doi');
+        khung.classList.remove('vua-luu');
+        khung.querySelector('.na-o-trang-thai').textContent = 'Chưa lưu';
+        capNhatO(khung);
+        capNhatDemChuaLuu();
+    }
+
+    // Nút "Lưu tất cả" trên thanh công cụ: hiện số ô đang sửa dở
+    function capNhatDemChuaLuu() {
+        var nut = document.getElementById('na-luu-tat-ca');
+        if (!nut) return;
+        var n = document.querySelectorAll('.na-o-sua.da-doi').length;
+        document.getElementById('na-dem-chua-luu').textContent = n;
+        nut.hidden = n === 0;
+    }
+
+    function chepHomTruoc(nut) {
+        var khung = nut.closest('.na-o-sua');
+        var truoc = congNgay(khung.dataset.ngay, -1);
+        var nguon = document.querySelector('.na-o-sua[data-ngay="' + truoc + '"][data-ca="' + khung.dataset.ca + '"]');
+        var ta = khung.querySelector('[name="monAn"]');
+        var monTruoc = nguon ? nguon.querySelector('[name="monAn"]').value : '';
+        if (!monTruoc.trim()) { toast('Ngày hôm trước bữa này đang trống.', true); return; }
+        if (ta.value.trim() && ta.value !== monTruoc && !confirm('Thay món đang có bằng món của hôm trước?')) return;
+        ta.value = monTruoc;
+        khung.querySelector('[name="ghiChu"]').value = nguon.querySelector('[name="ghiChu"]').value;
+        danhDauDoi(khung);
+        ta.focus();
+    }
+
+    // Trả true nếu lưu xong (để "Lưu tất cả" biết dừng khi gặp lỗi)
+    async function luuThucDon(nut, khongHoi) {
         var khung = nut.closest('.na-o-sua');
         var ngay = khung.dataset.ngay, ca = khung.dataset.ca;
         var cu = timThucDon(ngay, ca);
         var monAn = khung.querySelector('[name="monAn"]').value;
         var ghiChu = khung.querySelector('[name="ghiChu"]').value;
-        if (!monAn.trim() && cu && !confirm('Xoá thực đơn ô này?')) return;
+        if (!monAn.trim() && cu && !khongHoi && !confirm('Xoá thực đơn ô này?')) return false;
         var loiCu = khung.querySelector('.na-o-loi');
         if (loiCu) loiCu.remove();
         khoaNut(nut, true);
@@ -253,7 +340,7 @@
         khoaNut(nut, false);
         if (!kq.thanhCong) {
             khung.appendChild(el('div', 'na-o-loi', kq.thongBao));
-            return;
+            return false;
         }
         // Đồng bộ dữ liệu đã chuẩn hoá (bỏ dòng trống) để tab Thực đơn hiển thị đúng
         var chuan = monAn.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).join('\n');
@@ -269,7 +356,28 @@
         khung.querySelector('[name="monAn"]').value = chuan;
         if (!chuan) khung.querySelector('[name="ghiChu"]').value = '';
         khung.classList.remove('da-doi');
-        toast(kq.thongBao);
+        khung.classList.add('vua-luu');
+        khung.querySelector('.na-o-trang-thai').textContent = '✓ Đã lưu';
+        capNhatO(khung);
+        capNhatDemChuaLuu();
+        if (!khongHoi) toast(kq.thongBao);
+        return true;
+    }
+
+    async function luuTatCa(nut) {
+        var ds = Array.from(document.querySelectorAll('.na-o-sua.da-doi'));
+        if (!ds.length) return;
+        var soXoa = ds.filter(function (k) { return !k.querySelector('[name="monAn"]').value.trim() && timThucDon(k.dataset.ngay, k.dataset.ca); }).length;
+        if (soXoa && !confirm('Có ' + soXoa + ' ô bị xoá hết món — lưu sẽ bỏ thực đơn các ô đó. Tiếp tục?')) return;
+        khoaNut(nut, true);
+        var ok = 0;
+        // Lưu lần lượt để lỗi ô nào hiện đúng ô đó, ô khác vẫn lưu được
+        for (var i = 0; i < ds.length; i++) {
+            if (await luuThucDon(ds[i].querySelector('[data-luu-thuc-don]'), true)) ok++;
+        }
+        khoaNut(nut, false);
+        var loi = ds.length - ok;
+        toast(loi ? 'Đã lưu ' + ok + ' ô, ' + loi + ' ô lỗi (xem ô viền đỏ).' : 'Đã lưu ' + ok + ' ô thực đơn.', loi > 0);
     }
 
     async function chepTuan(nut) {
@@ -295,12 +403,14 @@
         }
         var nut;
         if ((nut = t.closest('[data-luu-thuc-don]'))) { luuThucDon(nut); return; }
+        if ((nut = t.closest('[data-chep-hom-truoc]'))) { chepHomTruoc(nut); return; }
+        if ((nut = t.closest('#na-luu-tat-ca'))) { luuTatCa(nut); return; }
         if ((nut = t.closest('#na-chep-tuan'))) { chepTuan(nut); return; }
     });
 
     document.addEventListener('input', function (e) {
         var khung = e.target.closest('.na-o-sua');
-        if (khung) khung.classList.add('da-doi');
+        if (khung) danhDauDoi(khung);
     });
 
     document.addEventListener('keydown', function (e) {
@@ -308,6 +418,12 @@
         if (e.key === 'Enter' && e.ctrlKey) {
             var khung = e.target.closest('.na-o-sua');
             if (khung) luuThucDon(khung.querySelector('[data-luu-thuc-don]'));
+        }
+        // Ctrl+S ở tab Sửa thực đơn = lưu mọi ô đang sửa dở (chặn hộp lưu trang của trình duyệt)
+        if ((e.key === 's' || e.key === 'S') && (e.ctrlKey || e.metaKey) && trangThai.tab === 'quanly') {
+            e.preventDefault();
+            var nutTc = document.getElementById('na-luu-tat-ca');
+            if (nutTc && !nutTc.hidden && !nutTc.disabled) luuTatCa(nutTc);
         }
     });
 

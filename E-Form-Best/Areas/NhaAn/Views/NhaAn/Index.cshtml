@@ -35,7 +35,9 @@
         @if (coQuyenQuanLy)
         {
             <div class="na-tuan-tac-vu" id="na-tac-vu-quan-ly" hidden>
+                <span class="na-ql-meo"><i class="fa fa-keyboard-o"></i> Ctrl+Enter lưu ô · Ctrl+S lưu tất cả</span>
                 <button type="button" class="na-nut-vien" id="na-chep-tuan"><i class="fa fa-clone"></i> Chép thực đơn tuần trước</button>
+                <button type="button" class="na-nut-chinh na-luu-tat-ca" id="na-luu-tat-ca" hidden><i class="fa fa-cloud-upload"></i> Lưu tất cả <b id="na-dem-chua-luu">0</b></button>
             </div>
         }
     </div>
@@ -111,7 +113,7 @@
             <div class="na-bang-cuon">
                 <table class="na-bang-quan-ly" id="na-bang-quan-ly"></table>
             </div>
-            <p class="na-chu-thich"><i class="fa fa-info-circle"></i> Mỗi dòng một món. Xoá hết món rồi lưu = bỏ thực đơn ô đó. Ctrl+Enter để lưu nhanh.</p>
+            <p class="na-chu-thich"><i class="fa fa-info-circle"></i> Mỗi dòng một món, dòng kết thúc bằng dấu ":" (VD "TĐ 1:") là nhãn nhóm. Xoá hết món rồi lưu = bỏ thực đơn ô đó. Ô viền vàng = chưa lưu.</p>
         </section>
 
         <section class="na-pane" data-pane="mon" hidden>
@@ -231,7 +233,7 @@
 </div>
 
 @section Scripts {
-    <script src="~/js/nha-an.js?v=6"></script>
+    <script src="~/js/nha-an.js?v=10"></script>
     <script src="~/js/nha-an-quang-cao.js?v=3"></script>
     <script src="~/js/nha-an-dat-mon.js?v=2"></script>
     @if (coQuyenQuanLy)
