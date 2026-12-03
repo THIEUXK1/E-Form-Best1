@@ -79,6 +79,29 @@
 
 /* ---- Trình vẽ ---- */
 .tksd-khung { flex: 1 1 auto; width: 100%; border: 0; display: block; }
+.tksd-vung-ve { flex: 1 1 auto; min-height: 0; position: relative; }
+.tksd-vung-ve .tksd-khung { height: 100%; }
+
+/* ---- Màn chờ lúc mở trình vẽ ---- */
+.tksd-man-cho {
+    position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; background: #fff; transition: opacity .3s ease;
+}
+.tksd-man-cho.tksd-an { opacity: 0; pointer-events: none; }
+.tksd-man-cho-logo {
+    width: 88px; height: 88px; border-radius: 18px; background: #1a73e8; color: #fff;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 20px rgba(26, 115, 232, .3);
+    animation: tksd-nhip 1.6s ease-in-out infinite;
+}
+.tksd-man-cho-logo .icon-thiet-ke-so-do { width: 58px; height: 58px; }
+.tksd-man-cho-ten { font-size: 18px; color: #374151; }
+.tksd-man-cho-thanh { width: 160px; height: 3px; border-radius: 2px; background: #e5e7eb; overflow: hidden; }
+.tksd-man-cho-thanh span {
+    display: block; width: 40%; height: 100%; background: #1a73e8; border-radius: 2px;
+    animation: tksd-chay 1.2s ease-in-out infinite;
+}
+@keyframes tksd-nhip { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes tksd-chay { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
 
 /* ---- Hộp Mở sơ đồ ---- */
 .tksd-nen-hop {

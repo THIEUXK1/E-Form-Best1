@@ -117,6 +117,7 @@
     ];
     if (!duocSua) thamSo.push('chrome=0'); // chỉ xem: ẩn toàn bộ công cụ sửa
     khung.src = '/drawio/index.html?' + thamSo.join('&');
+    setTimeout(anManCho, 15000); // phòng iframe không bao giờ báo 'load' → màn chờ không che mãi
     capNhatChiaSe();
 
     // Hàng menu draw.io thụt sang phải để nhường chỗ logo cao 2 hàng (giống bố cục app draw.io).
@@ -132,6 +133,14 @@
         } catch (e) { /* bỏ qua */ }
     }
 
+    // Ẩn màn chờ (logo) phủ trên iframe; mờ dần rồi gỡ khỏi DOM
+    function anManCho() {
+        var manCho = document.getElementById('tksd-man-cho');
+        if (!manCho || manCho.classList.contains('tksd-an')) return;
+        manCho.classList.add('tksd-an');
+        setTimeout(function () { manCho.remove(); }, 350);
+    }
+
     function napNoiDung() {
         if (!idSoDo) {
             guiIframe({ action: 'load', xml: '', autosave: 1 });
@@ -140,7 +149,7 @@
         }
         api.goiJson('/ThietKeSoDo/' + idSoDo + '/NoiDung')
             .then(function (kq) {
-                if (!kq.thanhCong) { baoTrangThai(kq.thongBao || 'Không tải được sơ đồ.', 'loi'); return; }
+                if (!kq.thanhCong) { anManCho(); baoTrangThai(kq.thongBao || 'Không tải được sơ đồ.', 'loi'); return; }
                 var d = kq.duLieu;
                 phienBan = d.phienBan;
                 oTen.value = tenDaLuu = d.ten;
@@ -149,7 +158,7 @@
                 hienDuongDan(d.duongDan);
                 baoTrangThai(duocSua ? 'Mọi thay đổi đã lưu' : '', '');
             })
-            .catch(function (e) { baoTrangThai('Không tải được sơ đồ: ' + e.message, 'loi'); });
+            .catch(function (e) { anManCho(); baoTrangThai('Không tải được sơ đồ: ' + e.message, 'loi'); });
     }
 
     function xinAnhXemTruoc(xml) {
@@ -233,6 +242,9 @@
                 chenCssIframe();
                 layEditorUi();
                 napNoiDung();
+                break;
+            case 'load':
+                anManCho(); // draw.io đã vẽ xong sơ đồ → bỏ màn chờ logo
                 break;
             case 'autosave':
                 if (duocSua && !chuaLuu) { chuaLuu = true; baoTrangThai('Có thay đổi chưa lưu · Ctrl+S', 'chua'); }
