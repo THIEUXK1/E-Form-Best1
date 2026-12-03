@@ -1,0 +1,35 @@
+@* Hộp "Mở" dùng chung cho trang vẽ sơ đồ (/ThietKeSoDo) và trang soạn Office (/TaiLieuOffice/{id}).
+   Model = true nếu người xem là All/AdminIT (thấy thêm tab Tất cả). *@
+@model bool
+<div class="tksd-nen-hop" id="tksd-hop-mo" hidden>
+    <div class="tksd-hop" role="dialog" aria-label="Mở sơ đồ / tài liệu">
+        <div class="tksd-hop-dau">
+            <span class="tksd-hop-tieu-de">Mở</span>
+            <div class="tksd-tab" role="tablist">
+                <button type="button" class="tksd-tab-nut active" data-pham-vi="cua-toi">Của tôi</button>
+                <button type="button" class="tksd-tab-nut" data-pham-vi="cong-khai">Được chia sẻ</button>
+                @if (Model)
+                {
+                    <button type="button" class="tksd-tab-nut" data-pham-vi="tat-ca">Tất cả</button>
+                }
+            </div>
+            <button type="button" class="tksd-hop-dong" id="tksd-dong-mo" title="Đóng"><i class="fa fa-times"></i></button>
+        </div>
+        <div class="tksd-tao-moi">
+            <span class="tksd-tao-moi-nhan">Tạo mới:</span>
+            <a href="/ThietKeSoDo" class="tksd-nut-tao"><i class="fa fa-sitemap"></i> Sơ đồ</a>
+            <button type="button" class="tksd-nut-tao tksd-loai-docx" data-tao="docx"><i class="fa fa-file-word-o"></i> Word</button>
+            <button type="button" class="tksd-nut-tao tksd-loai-xlsx" data-tao="xlsx"><i class="fa fa-file-excel-o"></i> Excel</button>
+            <button type="button" class="tksd-nut-tao tksd-loai-pptx" data-tao="pptx"><i class="fa fa-file-powerpoint-o"></i> PowerPoint</button>
+            <button type="button" class="tksd-nut-tao" id="tksd-nut-tai-len" title="Tải lên file .docx / .xlsx / .pptx để sửa">
+                <i class="fa fa-upload"></i> Tải lên file Office
+            </button>
+            <input type="file" id="tksd-file-office" accept=".docx,.xlsx,.pptx,.doc,.xls,.ppt" hidden>
+            <span class="tksd-tao-moi-loi" id="tksd-tao-moi-loi"></span>
+        </div>
+        <div class="tksd-hop-than">
+            <div class="tksd-trang-thai-ds" id="tksd-trang-thai-ds">Đang tải...</div>
+            <div class="tksd-luoi" id="tksd-luoi"></div>
+        </div>
+    </div>
+</div>

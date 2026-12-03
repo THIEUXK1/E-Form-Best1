@@ -60,6 +60,19 @@ public partial class ItSoDoThietKe
     [Column("nguoi_xoa")]
     [StringLength(100)]
     public string? NguoiXoa { get; set; }
+
+    /// <summary>Tên file Visio gốc khi sơ đồ mở từ .vsdx; bản gốc nằm ở &lt;FileChiaSe&gt;_goc.vsdx, không bị ghi đè.</summary>
+    [Column("ten_file_goc")]
+    [StringLength(260)]
+    public string? TenFileGoc { get; set; }
+
+    /// <summary>
+    /// Đường dẫn tương đối trong thư mục BanVeIT, không đuôi (vd "V240298\So do mang"). Chốt ở lần ghi file đầu
+    /// và khi đổi tên, để 2 sơ đồ trùng tên không ghi đè file của nhau.
+    /// </summary>
+    [Column("file_chia_se")]
+    [StringLength(400)]
+    public string? FileChiaSe { get; set; }
 }
 
 /// <summary>Nhật ký append-only của IT_SoDoThietKe: không sửa/xoá dòng cũ.</summary>
@@ -71,6 +84,7 @@ public partial class ItSoDoThietKeLichSu
     public const string DoiTen = "DOI_TEN";
     public const string ChiaSe = "CHIA_SE";
     public const string Xoa = "XOA";
+    public const string NhapVisio = "NHAP_VISIO";
 
     [Key]
     [Column("id_lich_su")]

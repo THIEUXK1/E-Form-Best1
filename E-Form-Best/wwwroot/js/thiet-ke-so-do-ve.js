@@ -5,6 +5,10 @@
 //     chưa có id: /ThietKeSoDo/LuuMoi tạo bản ghi rồi đổi URL sang /ThietKeSoDo/{id} (history, không tải lại)
 //     có id: /ThietKeSoDo/{id}/Luu kèm phienBan để không ghi đè bản người khác vừa lưu
 //   'autosave' chỉ đánh dấu "chưa lưu" để cảnh báo khi rời trang (không tự ghi server).
+// File Visio: postMessage của draw.io không có định dạng vsdx nên lấy thẳng đối tượng EditorUi trong iframe
+// (cùng gốc) qua API plugin Draw.loadPlugin, rồi gọi importVisio / VsdxExport như trang vsdxImporter.html của draw.io.
+//   Nút "Mở file Visio" → importVisio ra XML → nạp như sơ đồ mới chưa lưu, giữ file gốc tới lần lưu đầu.
+//   Mỗi lần lưu xuất kèm .vsdx (base64) → server ghi .drawio + .vsdx ra thư mục BanVeIT; xuất lỗi vẫn lưu bình thường.
 (function () {
     'use strict';
 
@@ -26,6 +30,59 @@
     var daXoa = false;
     var maGuiMoi = api.taoMaGui(); // giữ nguyên tới khi tạo xong → bấm lưu 2 lần không sinh 2 sơ đồ
     var choAnh = null;
+    var oDuongDan = document.getElementById('tksd-duong-dan');
+    var oFileVisio = document.getElementById('tksd-file-visio');
+    var editorUi = null;     // EditorUi của draw.io trong iframe, có sau 'init'
+    var fileGocCho = null;   // { ten, base64 } file Visio vừa mở, gửi kèm lần lưu đầu rồi bỏ
+    var VSDX_TOI_DA = 15 * 1024 * 1024;
+
+    function hienDuongDan(duongDan) {
+        if (!oDuongDan) return;
+        oDuongDan.textContent = duongDan ? 'File trên máy chủ: ' + duongDan + '.vsdx / .drawio' : '';
+    }
+
+    // Blob/File → base64 (bỏ tiền tố data:...;base64,)
+    function sangBase64(duLieu) {
+        return new Promise(function (resolve, reject) {
+            if (typeof duLieu === 'string') {
+                var i = duLieu.indexOf('base64,');
+                resolve(i >= 0 ? duLieu.slice(i + 7) : duLieu);
+                return;
+            }
+            var doc = new FileReader();
+            doc.onload = function () { var s = String(doc.result); resolve(s.slice(s.indexOf(',') + 1)); };
+            doc.onerror = function () { reject(doc.error || new Error('Không đọc được file.')); };
+            doc.readAsDataURL(duLieu);
+        });
+    }
+
+    /// Xuất sơ đồ đang mở trong draw.io ra .vsdx (base64); không xuất được thì trả null, KHÔNG chặn việc lưu.
+    function xuatVsdx() {
+        return new Promise(function (resolve) {
+            var w = khung.contentWindow;
+            if (!editorUi || !w || typeof w.VsdxExport !== 'function') { resolve(null); return; }
+            // VsdxExport giao kết quả qua editorUi.saveData(ten, 'vsdx', blob, mime) (bình thường là tải file về)
+            // → chặn tạm đúng lần gọi vsdx để lấy blob, các lần khác chạy như cũ.
+            var coRieng = Object.prototype.hasOwnProperty.call(editorUi, 'saveData');
+            var goc = editorUi.saveData;
+            var xong = false;
+            function ket(kq) {
+                if (xong) return;
+                xong = true;
+                clearTimeout(hen);
+                if (coRieng) editorUi.saveData = goc; else delete editorUi.saveData;
+                resolve(kq);
+            }
+            var hen = setTimeout(function () { ket(null); }, 15000);
+            editorUi.saveData = function (ten, dinhDang, duLieu) {
+                if (dinhDang === 'vsdx') { sangBase64(duLieu).then(ket, function () { ket(null); }); return; }
+                return goc.apply(this, arguments);
+            };
+            try {
+                if (new w.VsdxExport(editorUi).exportCurrentDiagrams() === false) ket(null);
+            } catch (e) { ket(null); }
+        });
+    }
 
     function baoTrangThai(chu, loai) {
         oTrangThai.textContent = chu;
@@ -89,6 +146,7 @@
                 oTen.value = tenDaLuu = d.ten;
                 datTieuDe(d.ten);
                 guiIframe({ action: 'load', xml: d.noiDung || '', autosave: 1 }); // không gửi title: tên đã hiện ở đầu trang, draw.io sẽ lặp lại ở góc phải
+                hienDuongDan(d.duongDan);
                 baoTrangThai(duocSua ? 'Mọi thay đổi đã lưu' : '', '');
             })
             .catch(function (e) { baoTrangThai('Không tải được sơ đồ: ' + e.message, 'loi'); });
@@ -108,12 +166,17 @@
         dangLuu = true;
         baoTrangThai('Đang lưu...', 'dang');
         guiIframe({ action: 'spinner', show: true, messageKey: 'saving' });
+        var anhXemTruoc = null;
         xinAnhXemTruoc(xml)
-            .then(function (anh) {
+            .then(function (anh) { anhXemTruoc = anh; return xuatVsdx(); })
+            .then(function (vsdx) {
                 var url = idSoDo ? '/ThietKeSoDo/' + idSoDo + '/Luu' : '/ThietKeSoDo/LuuMoi';
                 var body = idSoDo
-                    ? { noiDung: xml, anhXemTruoc: anh, phienBan: phienBan }
-                    : { ten: oTen.value.trim(), noiDung: xml, anhXemTruoc: anh, maGui: maGuiMoi };
+                    ? { noiDung: xml, anhXemTruoc: anhXemTruoc, phienBan: phienBan, vsdx: vsdx }
+                    : {
+                        ten: oTen.value.trim(), noiDung: xml, anhXemTruoc: anhXemTruoc, maGui: maGuiMoi, vsdx: vsdx,
+                        fileGoc: fileGocCho ? fileGocCho.base64 : null, tenFileGoc: fileGocCho ? fileGocCho.ten : null
+                    };
                 return api.goiJson(url, { method: 'POST', body: JSON.stringify(body) });
             })
             .then(function (kq) {
@@ -130,11 +193,14 @@
                     datTieuDe(tenDaLuu);
                     history.replaceState(null, '', '/ThietKeSoDo/' + idSoDo);
                     maGuiMoi = api.taoMaGui();
+                    fileGocCho = null;
                     capNhatChiaSe();
                 }
                 phienBan = kq.duLieu.phienBan;
                 chuaLuu = false;
-                baoTrangThai('Đã lưu lúc ' + gioPhut(), 'tot');
+                if (kq.duLieu.duongDan) hienDuongDan(kq.duLieu.duongDan);
+                if (kq.duLieu.canhBaoFile) baoTrangThai('Đã lưu lúc ' + gioPhut() + ' · ' + kq.duLieu.canhBaoFile, 'chua');
+                else baoTrangThai('Đã lưu lúc ' + gioPhut(), 'tot');
                 guiIframe({ action: 'status', message: 'Đã lưu lúc ' + gioPhut(), modified: false });
             })
             .catch(function (e) {
@@ -157,6 +223,7 @@
         switch (thu.event) {
             case 'init':
                 chenCssIframe();
+                layEditorUi();
                 napNoiDung();
                 break;
             case 'autosave':
@@ -171,6 +238,59 @@
         }
     });
 
+    // Draw.loadPlugin(cb): API plugin của draw.io, gọi cb(ui) ngay khi app đã dựng xong (sau 'init' là chắc có)
+    function layEditorUi() {
+        try {
+            var w = khung.contentWindow;
+            if (w && w.Draw && typeof w.Draw.loadPlugin === 'function') w.Draw.loadPlugin(function (ui) { editorUi = ui; });
+        } catch (e) { editorUi = null; } // không lấy được: vẫn vẽ/lưu .drawio, chỉ mất phần Visio
+    }
+
+    // ---- Mở file Visio: chuyển .vsdx thành sơ đồ MỚI chưa lưu, giữ file gốc tới lần lưu đầu ----
+    function moFileVisio(file) {
+        var ten = file.name || 'Visio.vsdx';
+        if (/\.vsd$/i.test(ten)) { baoTrangThai('File .vsd đời cũ: mở bằng Visio rồi Lưu thành (.vsdx) trước.', 'loi'); return; }
+        if (!/\.vsdx$/i.test(ten)) { baoTrangThai('Chỉ mở được file Visio .vsdx.', 'loi'); return; }
+        if (file.size > VSDX_TOI_DA) { baoTrangThai('File Visio quá lớn (tối đa 15 MB).', 'loi'); return; }
+        if (!editorUi || typeof editorUi.importVisio !== 'function') {
+            baoTrangThai('Trình vẽ chưa sẵn sàng đọc file Visio, đợi vài giây rồi thử lại.', 'loi'); return;
+        }
+        if (chuaLuu && !window.confirm('Sơ đồ đang mở có thay đổi chưa lưu. Vẫn mở file Visio (bỏ các thay đổi đó)?')) return;
+
+        baoTrangThai('Đang đọc file Visio...', 'dang');
+        guiIframe({ action: 'spinner', show: true, message: 'Đang đọc file Visio...' });
+        var tat = function () { guiIframe({ action: 'spinner', show: false }); };
+        sangBase64(file).then(function (base64) {
+            editorUi.importVisio(file, function (xml) {
+                tat();
+                // Thành sơ đồ mới: lần Ctrl+S đầu tạo bản ghi (kèm file gốc), không đè lên sơ đồ đang mở
+                idSoDo = 0; phienBan = 0; daXoa = false;
+                khung.dataset.id = '0';
+                maGuiMoi = api.taoMaGui();
+                fileGocCho = { ten: ten, base64: base64 };
+                oTen.value = tenDaLuu = ten.replace(/\.vsdx$/i, '');
+                datTieuDe(tenDaLuu);
+                history.replaceState(null, '', '/ThietKeSoDo');
+                capNhatChiaSe();
+                hienDuongDan(null);
+                guiIframe({ action: 'load', xml: xml, autosave: 1 });
+                chuaLuu = true;
+                baoTrangThai('Đã mở "' + ten + '" · Ctrl+S để lưu (bản gốc giữ nguyên, bản sửa ghi .vsdx mới)', 'chua');
+            }, function (e) {
+                tat();
+                baoTrangThai('Không đọc được file Visio: ' + ((e && e.message) || 'file hỏng hoặc không hỗ trợ'), 'loi');
+            }, ten);
+        }).catch(function (e) { tat(); baoTrangThai('Không đọc được file: ' + e.message, 'loi'); });
+    }
+    if (oFileVisio) {
+        document.getElementById('tksd-nut-visio').addEventListener('click', function () { oFileVisio.click(); });
+        oFileVisio.addEventListener('change', function () {
+            var f = oFileVisio.files && oFileVisio.files[0];
+            oFileVisio.value = ''; // chọn lại cùng file vẫn chạy
+            if (f) moFileVisio(f);
+        });
+    }
+
     // ---- Đổi tên ngay trên ô tiêu đề (như draw.io): Enter/bỏ chọn là lưu, Esc là huỷ ----
     function luuTen() {
         var ten = oTen.value.trim();
@@ -183,7 +303,8 @@
             .then(function (kq) {
                 if (!kq.thanhCong) throw new Error(kq.thongBao || 'Đổi tên không thành công.');
                 oTen.value = tenDaLuu = kq.duLieu.ten;
-                baoTrangThai('Đã đổi tên', 'tot');
+                if (kq.duLieu.duongDan) hienDuongDan(kq.duLieu.duongDan);
+                baoTrangThai('Đã đổi tên' + (kq.duLieu.canhBaoFile ? ' · ' + kq.duLieu.canhBaoFile : ''), kq.duLieu.canhBaoFile ? 'chua' : 'tot');
             })
             .catch(function (e) { oTen.value = tenDaLuu; datTieuDe(tenDaLuu); baoTrangThai(e.message, 'loi'); })
             .then(function () { oTen.disabled = false; });
@@ -231,7 +352,7 @@
 
     // Hộp "Mở" vừa đổi tên / công khai / xoá đúng sơ đồ đang mở → đồng bộ lại đầu trang
     document.addEventListener('tksd:capnhat', function (ev) {
-        if (String(ev.detail.id) !== String(idSoDo)) return;
+        if (ev.detail.loaiMuc === 'office' || String(ev.detail.id) !== String(idSoDo)) return;
         if (ev.detail.xoa) {
             daXoa = true; chuaLuu = false;
             baoTrangThai('Sơ đồ này đã bị xoá', 'loi');

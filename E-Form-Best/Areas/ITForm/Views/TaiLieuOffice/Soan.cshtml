@@ -1,0 +1,75 @@
+@{
+    // Toàn màn hình, không dùng _Layout: cùng khung đầu trang với trình vẽ sơ đồ, thân là trình soạn OnlyOffice.
+    Layout = null;
+    var idTaiLieu = ViewBag.IdTaiLieu as int? ?? 0;
+    var duocSua = ViewBag.DuocSua as bool? ?? false;
+    var congKhai = ViewBag.CongKhai as bool? ?? false;
+    var laQuanTri = ViewBag.LaQuanTri as bool? ?? false;
+    var docUrl = ViewBag.DocUrl as string;
+    var loai = ViewBag.Loai as string ?? "";
+    var icon = loai switch { "docx" => "fa-file-word-o", "xlsx" => "fa-file-excel-o", "pptx" => "fa-file-powerpoint-o", _ => "fa-file-o" };
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewBag.Ten - @ViewBag.TenLoai</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=9">
+</head>
+<body class="tksd-ve-body">
+    @Html.AntiForgeryToken()
+
+    <header class="tksd-dau">
+        <button type="button" class="tksd-logo" id="tksd-nut-logo" title="Mở sơ đồ / tài liệu khác">
+            @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_IconThietKeSoDo.cshtml")
+        </button>
+        <div class="tksd-dau-giua">
+            <i class="fa @icon tksd-loai-@loai tksd-icon-loai" title="@ViewBag.TenLoai"></i>
+            <input type="text" class="tksd-ten" id="tksd-ten" value="@ViewBag.Ten" maxlength="200" spellcheck="false"
+                   title="@(duocSua ? "Bấm để đổi tên" : "")" @(duocSua ? "" : "readonly")>
+            @if (!duocSua)
+            {
+                <span class="tksd-nhan-chi-xem"><i class="fa fa-eye"></i> Chỉ xem</span>
+            }
+            <span class="tksd-trang-thai" id="tksd-trang-thai">Đang mở trình soạn...</span>
+        </div>
+        <div class="tksd-dau-phai">
+            <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
+            <button type="button" class="tksd-nut-chia-se" id="tksd-nut-chia-se"><i class="fa fa-user-plus"></i> Chia sẻ</button>
+            <a href="/" class="tksd-nut-nha" title="Về trang chủ E-Form"><i class="fa fa-home"></i></a>
+        </div>
+
+        <div class="tksd-chia-se" id="tksd-hop-chia-se" hidden>
+            <div class="tksd-chia-se-tieu-de">Chia sẻ tài liệu</div>
+            <label class="tksd-chia-se-dong">
+                <input type="checkbox" id="tksd-cong-khai" @(congKhai ? "checked" : "") @(duocSua ? "" : "disabled")>
+                <span>Mọi người đăng nhập E-Form xem được <small>(chỉ xem, không sửa)</small></span>
+            </label>
+            <div class="tksd-chia-se-link">
+                <input type="text" id="tksd-link" readonly>
+                <button type="button" class="tksd-nut-nhat" id="tksd-chep-link"><i class="fa fa-link"></i> Chép link</button>
+            </div>
+            <div class="tksd-chia-se-ghi-chu" id="tksd-chia-se-ghi-chu"></div>
+            <div class="tksd-chia-se-ghi-chu" id="tksd-duong-dan"></div>
+        </div>
+    </header>
+
+    @* OnlyOffice thay #tlo-trinh-soan bằng iframe của nó; khung ngoài giữ kích thước toàn màn hình *@
+    <div class="tksd-khung tlo-khung" id="tlo-khung" data-id="@idTaiLieu" data-duoc-sua="@(duocSua ? "1" : "0")">
+        <div id="tlo-trinh-soan"></div>
+        <div class="tlo-bao-loi" id="tlo-bao-loi" hidden></div>
+    </div>
+
+    <partial name="~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopMo.cshtml" model="laQuanTri" />
+
+    @if (!string.IsNullOrEmpty(docUrl))
+    {
+        @* api.js phải nạp từ chính máy chủ OnlyOffice; lỗi mạng thì tai-lieu-office.js báo tại chỗ *@
+        <script src="@docUrl/web-apps/apps/api/documents/api.js"></script>
+    }
+    <script src="~/js/thiet-ke-so-do.js?v=5"></script>
+    <script src="~/js/tai-lieu-office.js?v=1"></script>
+</body>
+</html>
