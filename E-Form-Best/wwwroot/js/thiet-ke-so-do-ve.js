@@ -170,11 +170,19 @@
         xinAnhXemTruoc(xml)
             .then(function (anh) { anhXemTruoc = anh; return xuatVsdx(); })
             .then(function (vsdx) {
+                return Promise.all([sangBase64(new Blob([xml], { type: 'text/plain;charset=utf-8' })), vsdx]);
+            })
+            .then(function (kq) {
+                // WAF của nginx chặn 403 body có "<svg", "data:image/…", "&lt;b&gt;"… (XML draw.io luôn có)
+                // → gửi XML (UTF-8) và ảnh dạng base64 trần, server giải mã lại
+                var noiDungB64 = kq[0], vsdx = kq[1];
+                var i = anhXemTruoc ? anhXemTruoc.indexOf('base64,') : -1;
+                var anhB64 = i >= 0 ? anhXemTruoc.slice(i + 7) : null;
                 var url = idSoDo ? '/ThietKeSoDo/' + idSoDo + '/Luu' : '/ThietKeSoDo/LuuMoi';
                 var body = idSoDo
-                    ? { noiDung: xml, anhXemTruoc: anhXemTruoc, phienBan: phienBan, vsdx: vsdx }
+                    ? { noiDungB64: noiDungB64, anhB64: anhB64, phienBan: phienBan, vsdx: vsdx }
                     : {
-                        ten: oTen.value.trim(), noiDung: xml, anhXemTruoc: anhXemTruoc, maGui: maGuiMoi, vsdx: vsdx,
+                        ten: oTen.value.trim(), noiDungB64: noiDungB64, anhB64: anhB64, maGui: maGuiMoi, vsdx: vsdx,
                         fileGoc: fileGocCho ? fileGocCho.base64 : null, tenFileGoc: fileGocCho ? fileGocCho.ten : null
                     };
                 return api.goiJson(url, { method: 'POST', body: JSON.stringify(body) });

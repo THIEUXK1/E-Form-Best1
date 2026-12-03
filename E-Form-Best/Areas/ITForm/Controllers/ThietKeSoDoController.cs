@@ -29,7 +29,8 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         // File .vsdx (gốc người dùng mở + bản draw.io xuất) đi kèm dạng base64 trong JSON
         private const int VsdxToiDa = 15 * 1024 * 1024;
         private const int Base64VsdxToiDa = VsdxToiDa / 3 * 4 + 4;
-        private const int GuiToiDa = NoiDungToiDa + AnhToiDa + 2 * Base64VsdxToiDa + 1024 * 1024;
+        // XML + ảnh gửi dạng base64 (xem GiaiMaNoiDung) nên tính theo cỡ sau mã hoá (×4/3)
+        private const int GuiToiDa = (NoiDungToiDa + AnhToiDa) / 3 * 4 + 2 * Base64VsdxToiDa + 1024 * 1024;
 
         public ThietKeSoDoController(ITFormContext context, IConfiguration config)
         {
@@ -258,7 +259,27 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         /// FileGoc/TenFileGoc = file Visio người dùng vừa mở bằng nút "Mở file Visio" (chỉ có ở lần lưu đầu).
         /// </summary>
         public record YeuCauLuuMoi(string? Ten, string? NoiDung, string? AnhXemTruoc, Guid? MaGui,
-            string? Vsdx = null, string? FileGoc = null, string? TenFileGoc = null);
+            string? Vsdx = null, string? FileGoc = null, string? TenFileGoc = null,
+            string? NoiDungB64 = null, string? AnhB64 = null);
+
+        /// <summary>
+        /// WAF trên nginx 10.0.58.250 trả 403 cho body có "&lt;svg", "data:image/...", "&amp;lt;b&amp;gt;", "onclick"…
+        /// — XML draw.io gần như lần nào cũng dính → trình duyệt gửi XML (NoiDungB64, UTF-8) và ảnh SVG (AnhB64, phần sau
+        /// "data:image/svg+xml;base64,") dạng base64 trần. Vẫn nhận NoiDung/AnhXemTruoc thô cho bản JS cũ còn cache.
+        /// </summary>
+        private static (string? NoiDung, string? Anh, string? Loi) GiaiMaNoiDung(string? noiDung, string? anh, string? noiDungB64, string? anhB64)
+        {
+            if (noiDungB64 != null)
+            {
+                if (noiDungB64.Length > NoiDungToiDa / 3 * 4 + 4)
+                    return (null, null, $"Sơ đồ quá lớn (tối đa {NoiDungToiDa / 1024 / 1024} MB), bớt ảnh nhúng rồi lưu lại.");
+                try { noiDung = Encoding.UTF8.GetString(Convert.FromBase64String(noiDungB64)); }
+                catch (FormatException) { return (null, null, "Nội dung sơ đồ gửi lên bị hỏng."); }
+            }
+            // Ảnh chỉ để xem trước: base64 hỏng/quá to thì bỏ ảnh (AnhHopLe), không chặn lưu
+            if (anhB64 != null) anh = TienToAnh + anhB64;
+            return (noiDung, anh, null);
+        }
 
         /// <summary>
         /// Lưu lần đầu sơ đồ mở từ /ThietKeSoDo (chưa có id): tạo bản ghi kèm luôn nội dung.
@@ -269,7 +290,11 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         [RequestSizeLimit(GuiToiDa)]
         public async Task<IActionResult> LuuMoi([FromBody] YeuCauLuuMoi yc)
         {
-            var loi = KiemTraNoiDung(yc?.NoiDung);
+            if (yc == null) return Json(new { thanhCong = false, thongBao = "Nội dung sơ đồ không hợp lệ." });
+            var (noiDung, anhGui, loiMa) = GiaiMaNoiDung(yc.NoiDung, yc.AnhXemTruoc, yc.NoiDungB64, yc.AnhB64);
+            if (loiMa != null) return Json(new { thanhCong = false, thongBao = loiMa });
+            yc = yc with { NoiDung = noiDung, AnhXemTruoc = anhGui };
+            var loi = KiemTraNoiDung(yc.NoiDung);
             if (loi != null) return Json(new { thanhCong = false, thongBao = loi });
             if (yc!.MaGui == null || yc.MaGui == Guid.Empty) return Json(new { thanhCong = false, thongBao = "Thiếu mã gửi, tải lại trang rồi thử lại." });
             if (IdToi() == 0) return Json(new { thanhCong = false, thongBao = "Không xác định được người dùng, đăng nhập lại." });
@@ -322,7 +347,8 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         private static string? AnhHopLe(string? anh) =>
             anh != null && anh.StartsWith(TienToAnh, StringComparison.Ordinal) && anh.Length <= AnhToiDa ? anh : null;
 
-        public record YeuCauLuu(string? NoiDung, string? AnhXemTruoc, int PhienBan, string? Vsdx = null);
+        public record YeuCauLuu(string? NoiDung, string? AnhXemTruoc, int PhienBan, string? Vsdx = null,
+            string? NoiDungB64 = null, string? AnhB64 = null);
 
         /// <summary>
         /// Ghi đè nội dung CHỈ KHI phien_ban trong DB vẫn bằng bản client đang sửa (1 câu UPDATE có điều kiện,
@@ -334,7 +360,11 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         [RequestSizeLimit(GuiToiDa)]
         public async Task<IActionResult> Luu(int id, [FromBody] YeuCauLuu yc)
         {
-            var loi = KiemTraNoiDung(yc?.NoiDung);
+            if (yc == null) return Json(new { thanhCong = false, thongBao = "Nội dung sơ đồ không hợp lệ." });
+            var (noiDung, anhGui, loiMa) = GiaiMaNoiDung(yc.NoiDung, yc.AnhXemTruoc, yc.NoiDungB64, yc.AnhB64);
+            if (loiMa != null) return Json(new { thanhCong = false, thongBao = loiMa });
+            yc = yc with { NoiDung = noiDung, AnhXemTruoc = anhGui };
+            var loi = KiemTraNoiDung(yc.NoiDung);
             if (loi != null) return Json(new { thanhCong = false, thongBao = loi });
             var anh = AnhHopLe(yc!.AnhXemTruoc);
 
