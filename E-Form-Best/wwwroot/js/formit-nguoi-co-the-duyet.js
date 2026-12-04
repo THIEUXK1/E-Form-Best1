@@ -1,17 +1,19 @@
-// Chi tiết đơn IT: nút "mắt" ở bước Quản lý (chỉ quyền All) — bật/tắt danh sách người có thể duyệt đơn.
+// Chi tiết đơn IT: nút "mắt" (chỉ quyền All) — bật/tắt danh sách người có thể duyệt.
+// Bước Quản lý dùng mặc định; bước BP xác nhận đơn 8 truyền data-url + data-khung riêng.
 (function () {
-    let daTai = false;
+    const daTai = {};
 
     document.addEventListener('click', async function (e) {
         const btn = e.target.closest('.js-xem-nguoi-duyet');
         if (!btn) return;
         e.preventDefault();
 
-        const khung = document.getElementById('dsNguoiCoTheDuyet');
+        const idKhung = btn.dataset.khung || 'dsNguoiCoTheDuyet';
+        const khung = document.getElementById(idKhung);
         if (!khung) return;
 
         // Đã tải rồi thì chỉ bật/tắt, không gọi lại server
-        if (daTai) {
+        if (daTai[idKhung]) {
             khung.style.display = khung.style.display === 'none' ? 'block' : 'none';
             return;
         }
@@ -21,7 +23,7 @@
         khung.textContent = 'Đang tải...';
 
         try {
-            const res = await fetch('/FormIT/NguoiCoTheDuyet/' + encodeURIComponent(btn.dataset.id));
+            const res = await fetch((btn.dataset.url || '/FormIT/NguoiCoTheDuyet/') + encodeURIComponent(btn.dataset.id));
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
             khung.textContent = '';
@@ -52,7 +54,7 @@
                 });
                 khung.appendChild(ul);
             }
-            daTai = true;
+            daTai[idKhung] = true;
         } catch (err) {
             khung.textContent = 'Lỗi tải danh sách người duyệt.';
         } finally {

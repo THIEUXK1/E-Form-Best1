@@ -1,0 +1,41 @@
+@{
+    // Màn bắt đầu chế độ Word / Excel / PowerPoint: cùng đầu trang với trình vẽ, thân là màn chọn/tạo file đúng loại.
+    Layout = null;
+    var cheDo = ViewBag.CheDo as string ?? "docx";
+    var laQuanTri = ViewBag.LaQuanTri as bool? ?? false;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewBag.TenLoai - Thiết kế sơ đồ</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=16">
+</head>
+<body class="tksd-ve-body tksd-cd-@cheDo">
+    @Html.AntiForgeryToken()
+
+    <header class="tksd-dau">
+        <button type="button" class="tksd-logo" id="tksd-nut-logo" title="Mở sơ đồ / tài liệu khác">
+            @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_IconThietKeSoDo.cshtml")
+        </button>
+        <div class="tksd-dau-giua">
+            <span class="tksd-ten tksd-ten-tinh">@ViewBag.TenLoai</span>
+        </div>
+        @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoCheDo.cshtml", cheDo)
+        <div class="tksd-dau-phai">
+            <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
+            <a href="/" class="tksd-nut-nha" title="Về trang chủ E-Form"><i class="fa fa-home"></i></a>
+        </div>
+    </header>
+
+    <div class="tksd-vung-ve">
+        @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoBatDau.cshtml", (cheDo, laQuanTri))
+    </div>
+
+    @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopMo.cshtml", laQuanTri)
+
+    <script src="~/js/thiet-ke-so-do.js?v=7"></script>
+</body>
+</html>

@@ -5,6 +5,9 @@
     var duocSua = ViewBag.DuocSua as bool? ?? false;
     var congKhai = ViewBag.CongKhai as bool? ?? false;
     var laQuanTri = ViewBag.LaQuanTri as bool? ?? false;
+    // so-do: vẽ tay; visio: sơ đồ mở từ .vsdx (chưa có id thì hiện màn bắt đầu chọn file phủ lên trình vẽ)
+    var cheDo = ViewBag.CheDo as string ?? "so-do";
+    var hienBatDau = cheDo == "visio" && idSoDo == 0;
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -15,9 +18,9 @@
     @* Favicon = cùng icon lưu đồ trên nền xanh dương (thay icon draw.io) *@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%231a73e8'/%3E%3Cg transform='translate(3 3) scale(.75)' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='1.8' width='8' height='5' rx='1.2'/%3E%3Cpath d='M12 6.8v2.6M12 9.4l3.4 3.4-3.4 3.4-3.4-3.4zM8.6 12.8H5v4M15.4 12.8H19v4'/%3E%3Crect x='2' y='16.8' width='6' height='5.2' rx='1.2'/%3E%3Crect x='16' y='16.8' width='6' height='5.2' rx='1.2'/%3E%3C/g%3E%3C/svg%3E">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=10">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=16">
 </head>
-<body class="tksd-ve-body">
+<body class="tksd-ve-body tksd-cd-@cheDo">
     @Html.AntiForgeryToken()
 
     <header class="tksd-dau">
@@ -33,15 +36,25 @@
             }
             <span class="tksd-trang-thai" id="tksd-trang-thai">Đang mở trình vẽ...</span>
         </div>
+        @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoCheDo.cshtml", cheDo)
         <div class="tksd-dau-phai">
             <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
-            <a href="/ThietKeSoDo" class="tksd-nut-nhat" title="Sơ đồ trống mới"><i class="fa fa-file-o"></i> Mới</a>
+            @if (cheDo == "visio")
+            {
+                @if (duocSua)
+                {
+                    <button type="button" class="tksd-nut-nhat" id="tksd-nut-visio"
+                            title="Mở file Visio (.vsdx) thành sơ đồ mới; lưu sẽ giữ bản gốc và ghi bản sửa .vsdx ra thư mục BanVeIT">
+                        <i class="fa fa-object-group"></i> Mở file Visio khác
+                    </button>
+                }
+            }
+            else
+            {
+                <a href="/ThietKeSoDo" class="tksd-nut-nhat" title="Sơ đồ trống mới"><i class="fa fa-file-o"></i> Mới</a>
+            }
             @if (duocSua)
             {
-                <button type="button" class="tksd-nut-nhat" id="tksd-nut-visio"
-                        title="Mở file Visio (.vsdx) thành sơ đồ mới; lưu sẽ giữ bản gốc và ghi bản sửa .vsdx ra thư mục BanVeIT">
-                    <i class="fa fa-file-image-o"></i> Mở file Visio
-                </button>
                 <input type="file" id="tksd-file-visio" accept=".vsdx,.vsd" hidden>
             }
             <button type="button" class="tksd-nut-chia-se" id="tksd-nut-chia-se"><i class="fa fa-user-plus"></i> Chia sẻ</button>
@@ -75,12 +88,16 @@
             <div class="tksd-man-cho-ten">Thiết kế sơ đồ</div>
             <div class="tksd-man-cho-thanh"><span></span></div>
         </div>
+        @if (hienBatDau)
+        {
+            @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoBatDau.cshtml", (cheDo, laQuanTri))
+        }
     </div>
 
     @* Hộp Mở: sơ đồ + tài liệu Office, kèm thanh Tạo mới *@
-    <partial name="~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopMo.cshtml" model="laQuanTri" />
+    @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopMo.cshtml", laQuanTri)
 
-    <script src="~/js/thiet-ke-so-do.js?v=5"></script>
-    <script src="~/js/thiet-ke-so-do-ve.js?v=8"></script>
+    <script src="~/js/thiet-ke-so-do.js?v=7"></script>
+    <script src="~/js/thiet-ke-so-do-ve.js?v=10"></script>
 </body>
 </html>

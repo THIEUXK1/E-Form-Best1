@@ -4162,8 +4162,38 @@ namespace E_Form_Best.Areas.ITForm.Controllers
 
             string congTy = don.TenCongTy?.Trim() ?? "";
             string boPhan = don.BoPhan?.Trim() ?? "";
-            if (congTy == "" || boPhan == "")
-                return Json(new { thanhCong = true, duLieu = new { congTy, boPhan, danhSach = Array.Empty<object>() } });
+            var danhSach = await LayNguoiCoQuyenDuyetDonItAsync(congTy, boPhan);
+            return Json(new { thanhCong = true, duLieu = new { congTy, boPhan, danhSach } });
+        }
+
+        // Đơn 8: ai xác nhận được bước "BP Xác nhận" — cùng điều kiện XacNhanDon8 (QuanLyDuyetDonIT + thuộc đúng
+        // "Công ty - Bộ phận" được gán), nên dùng chung cách lọc với bước Quản lý. Chỉ quyền All xem.
+        [HttpGet("/FormIT/NguoiCoTheXacNhanDon8/{id}")]
+        public async Task<IActionResult> NguoiCoTheXacNhanDon8(int id)
+        {
+            if (!User.IsInRole("All"))
+                return Json(new { thanhCong = false, thongBao = "Bạn không có quyền xem danh sách này." });
+
+            var boPhanGan = await _context.FormIts.AsNoTracking()
+                .Where(f => f.Id == id && f.IdForm == "IT_CapQuyenOChung_8")
+                .Select(f => f.ItCapQuyenOchung8s.Select(o => o.ItXacNhanCapQuyen8s.Select(x => x.BoPhan).FirstOrDefault()).FirstOrDefault())
+                .FirstOrDefaultAsync();
+            if (string.IsNullOrWhiteSpace(boPhanGan))
+                return Json(new { thanhCong = false, thongBao = "Đơn chưa có bộ phận xác nhận." });
+
+            // Lưu dạng "Công ty - Bộ phận" (ThuocBoPhanXacNhan8 ghép y như vậy) → tách ở " - " đầu tiên
+            string giaTri = boPhanGan.Trim();
+            int viTri = giaTri.IndexOf(" - ", StringComparison.Ordinal);
+            string congTy = viTri > 0 ? giaTri[..viTri].Trim() : "";
+            string boPhan = viTri > 0 ? giaTri[(viTri + 3)..].Trim() : giaTri;
+            var danhSach = await LayNguoiCoQuyenDuyetDonItAsync(congTy, boPhan);
+            return Json(new { thanhCong = true, duLieu = new { congTy, boPhan, danhSach } });
+        }
+
+        // Người còn làm thuộc (công ty, bộ phận) và mang quyền QuanLyDuyetDonIT (theo bộ phận hoặc cá nhân).
+        private async Task<List<object>> LayNguoiCoQuyenDuyetDonItAsync(string congTy, string boPhan)
+        {
+            if (congTy == "" || boPhan == "") return new List<object>();
 
             const string maQuyenDuyet = "QuanLyDuyetDonIT";
 
@@ -4192,15 +4222,13 @@ namespace E_Form_Best.Areas.ITForm.Controllers
                 })
                 .ToListAsync();
 
-            var danhSach = ungVien
+            return ungVien
                 .Where(u => u.QuyenTheoBoPhan
                     || (!u.CoUserBoPhan && u.PhongBan != null && tenBoPhanCoQuyen.Contains(u.PhongBan.Trim(), StringComparer.OrdinalIgnoreCase))
                     || u.QuyenCaNhan.Any(q => !string.IsNullOrEmpty(q) && ConvertVietnameseToEnglishCode(q) == maQuyenDuyet))
                 .OrderBy(u => u.HoTen)
-                .Select(u => new { u.IdNguoiDung, hoTen = u.HoTen ?? "", taiKhoan = u.Tk ?? "" })
+                .Select(u => (object)new { u.IdNguoiDung, hoTen = u.HoTen ?? "", taiKhoan = u.Tk ?? "" })
                 .ToList();
-
-            return Json(new { thanhCong = true, duLieu = new { congTy, boPhan, danhSach } });
         }
 
         #endregion

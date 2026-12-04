@@ -16,9 +16,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@ViewBag.Ten - @ViewBag.TenLoai</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=10">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=16">
 </head>
-<body class="tksd-ve-body">
+<body class="tksd-ve-body tksd-cd-@loai tlo-soan">
     @Html.AntiForgeryToken()
 
     <header class="tksd-dau">
@@ -35,8 +35,10 @@
             }
             <span class="tksd-trang-thai" id="tksd-trang-thai">Đang mở trình soạn...</span>
         </div>
+        @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoCheDo.cshtml", ViewBag.CheDo as string ?? "")
         <div class="tksd-dau-phai">
             <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
+            <a href="/TaiLieuOffice?loai=@loai" class="tksd-nut-nhat" title="Tạo / tải lên @ViewBag.TenLoai khác"><i class="fa fa-file-o"></i> Mới</a>
             <button type="button" class="tksd-nut-chia-se" id="tksd-nut-chia-se"><i class="fa fa-user-plus"></i> Chia sẻ</button>
             <a href="/" class="tksd-nut-nha" title="Về trang chủ E-Form"><i class="fa fa-home"></i></a>
         </div>
@@ -62,14 +64,14 @@
         <div class="tlo-bao-loi" id="tlo-bao-loi" hidden></div>
     </div>
 
-    <partial name="~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopMo.cshtml" model="laQuanTri" />
+    @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopMo.cshtml", laQuanTri)
 
     @if (!string.IsNullOrEmpty(docUrl))
     {
         @* api.js phải nạp từ chính máy chủ OnlyOffice; lỗi mạng thì tai-lieu-office.js báo tại chỗ *@
         <script src="@docUrl/web-apps/apps/api/documents/api.js"></script>
     }
-    <script src="~/js/thiet-ke-so-do.js?v=5"></script>
+    <script src="~/js/thiet-ke-so-do.js?v=7"></script>
     <script src="~/js/tai-lieu-office.js?v=1"></script>
 </body>
 </html>

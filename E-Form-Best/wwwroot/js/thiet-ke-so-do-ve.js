@@ -288,6 +288,9 @@
                 khung.dataset.id = '0';
                 maGuiMoi = api.taoMaGui();
                 fileGocCho = { ten: ten, base64: base64 };
+                // Chế độ Visio: màn bắt đầu (danh sách Visio) phủ trên trình vẽ → gỡ để thấy sơ đồ vừa mở
+                var batDau = document.getElementById('tksd-bat-dau');
+                if (batDau) batDau.remove();
                 oTen.value = tenDaLuu = ten.replace(/\.vsdx$/i, '');
                 datTieuDe(tenDaLuu);
                 history.replaceState(null, '', '/ThietKeSoDo');
@@ -303,7 +306,9 @@
         }).catch(function (e) { tat(); baoTrangThai('Không đọc được file: ' + e.message, 'loi'); });
     }
     if (oFileVisio) {
-        document.getElementById('tksd-nut-visio').addEventListener('click', function () { oFileVisio.click(); });
+        // Nút "Mở file Visio" trên đầu trang chỉ có ở chế độ Visio; màn bắt đầu / hộp Mở bấm thẳng vào input (thiet-ke-so-do.js)
+        var nutVisio = document.getElementById('tksd-nut-visio');
+        if (nutVisio) nutVisio.addEventListener('click', function () { oFileVisio.click(); });
         oFileVisio.addEventListener('change', function () {
             var f = oFileVisio.files && oFileVisio.files[0];
             oFileVisio.value = ''; // chọn lại cùng file vẫn chạy

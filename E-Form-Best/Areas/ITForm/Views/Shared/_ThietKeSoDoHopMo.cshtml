@@ -15,17 +15,20 @@
             </div>
             <button type="button" class="tksd-hop-dong" id="tksd-dong-mo" title="Đóng"><i class="fa fa-times"></i></button>
         </div>
+        @* Nút tạo nhanh mọi loại; mỗi loại còn có màn riêng ở thanh chế độ trên đầu trang (thiet-ke-so-do.js) *@
         <div class="tksd-tao-moi">
             <span class="tksd-tao-moi-nhan">Tạo mới:</span>
             <a href="/ThietKeSoDo" class="tksd-nut-tao"><i class="fa fa-sitemap"></i> Sơ đồ</a>
+            <button type="button" class="tksd-nut-tao tksd-loai-vsdx" data-mo-visio title="Chọn file .vsdx trên máy, sửa rồi lưu ngược ra .vsdx">
+                <i class="fa fa-object-group"></i> Mở file Visio
+            </button>
             <button type="button" class="tksd-nut-tao tksd-loai-docx" data-tao="docx"><i class="fa fa-file-word-o"></i> Word</button>
             <button type="button" class="tksd-nut-tao tksd-loai-xlsx" data-tao="xlsx"><i class="fa fa-file-excel-o"></i> Excel</button>
             <button type="button" class="tksd-nut-tao tksd-loai-pptx" data-tao="pptx"><i class="fa fa-file-powerpoint-o"></i> PowerPoint</button>
-            <button type="button" class="tksd-nut-tao" id="tksd-nut-tai-len" title="Tải lên file .docx / .xlsx / .pptx để sửa">
+            <button type="button" class="tksd-nut-tao" data-tai-len="" title="Tải lên file Office có sẵn để sửa">
                 <i class="fa fa-upload"></i> Tải lên file Office
             </button>
-            <input type="file" id="tksd-file-office" accept=".docx,.xlsx,.pptx,.doc,.xls,.ppt" hidden>
-            <span class="tksd-tao-moi-loi" id="tksd-tao-moi-loi"></span>
+            <span class="tksd-tao-moi-loi"></span>
         </div>
         <div class="tksd-hop-than">
             <div class="tksd-trang-thai-ds" id="tksd-trang-thai-ds">Đang tải...</div>
@@ -33,3 +36,5 @@
         </div>
     </div>
 </div>
+@* Ô chọn file Office dùng chung cho nút "Tải lên" ở hộp Mở và ở màn bắt đầu *@
+<input type="file" id="tksd-file-office" accept=".docx,.xlsx,.pptx,.doc,.xls,.ppt" hidden>

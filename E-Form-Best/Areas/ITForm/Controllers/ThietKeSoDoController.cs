@@ -159,13 +159,15 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         /// lần lưu đầu tiên mới tạo qua LuuMoi. Danh sách sơ đồ mở bằng nút "Mở" trên trang vẽ.
         /// </summary>
         [HttpGet("/ThietKeSoDo")]
-        public IActionResult Index()
+        public IActionResult Index(string? cheDo)
         {
             ViewBag.IdSoDo = 0;
             ViewBag.Ten = TenMacDinh;
             ViewBag.DuocSua = true;
             ViewBag.CongKhai = false;
             ViewBag.LaQuanTri = LaQuanTri();
+            // ?cheDo=visio: đến từ trang Office bấm chế độ Visio → mở sẵn hộp chọn file Visio
+            ViewBag.CheDo = cheDo == "visio" ? "visio" : "so-do";
             return View("Ve");
         }
 
@@ -187,7 +189,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
                 var ds = await q.OrderByDescending(x => x.NgayCapNhat ?? x.NgayTao)
                     .Select(x => new
                     {
-                        x.IdSoDo, x.Ten, x.AnhXemTruoc, x.CongKhai, x.NguoiTao, x.NguoiCapNhat,
+                        x.IdSoDo, x.Ten, x.AnhXemTruoc, x.CongKhai, x.NguoiTao, x.NguoiCapNhat, x.TenFileGoc,
                         NgayCapNhat = x.NgayCapNhat ?? x.NgayTao,
                         DuocSua = x.IdNguoiTao == idToi || laQuanTri
                     })
@@ -198,7 +200,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
                     duLieu = ds.Select(x => new
                     {
                         idSoDo = x.IdSoDo, ten = x.Ten, anhXemTruoc = x.AnhXemTruoc, congKhai = x.CongKhai,
-                        nguoiTao = x.NguoiTao, nguoiCapNhat = x.NguoiCapNhat,
+                        nguoiTao = x.NguoiTao, nguoiCapNhat = x.NguoiCapNhat, tenFileGoc = x.TenFileGoc,
                         ngayCapNhat = x.NgayCapNhat.ToString("dd/MM/yyyy HH:mm"), duocSua = x.DuocSua
                     })
                 });
@@ -212,7 +214,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         {
             var sd = await _context.ItSoDoThietKes.AsNoTracking()
                 .Where(x => x.IdSoDo == id && x.NgayXoa == null)
-                .Select(x => new ItSoDoThietKe { IdSoDo = x.IdSoDo, Ten = x.Ten, IdNguoiTao = x.IdNguoiTao, CongKhai = x.CongKhai })
+                .Select(x => new ItSoDoThietKe { IdSoDo = x.IdSoDo, Ten = x.Ten, IdNguoiTao = x.IdNguoiTao, CongKhai = x.CongKhai, TenFileGoc = x.TenFileGoc })
                 .FirstOrDefaultAsync();
             if (sd == null) return NotFound();
             if (!DuocXem(sd)) return Forbid();
@@ -221,6 +223,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
             ViewBag.DuocSua = DuocSua(sd);
             ViewBag.CongKhai = sd.CongKhai;
             ViewBag.LaQuanTri = LaQuanTri();
+            ViewBag.CheDo = sd.TenFileGoc != null ? "visio" : "so-do"; // sơ đồ mở từ file Visio thuộc chế độ Visio
             return View();
         }
 

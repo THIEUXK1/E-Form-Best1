@@ -1,0 +1,23 @@
+@* Thanh chọn chế độ trên đầu trang /ThietKeSoDo và /TaiLieuOffice.
+   Model = chế độ đang mở (so-do / visio / docx / xlsx / pptx) → tô sáng; body mang lớp tksd-cd-<chế độ> để đổi màu.
+   Mỗi chế độ là 1 trang có bố cục riêng (bookmark được) nên dùng link thật, không phải nút AJAX. *@
+@model string
+@{
+    var cacCheDo = new[]
+    {
+        ("so-do", "/ThietKeSoDo", "fa-sitemap", "Sơ đồ", "Vẽ sơ đồ bằng draw.io"),
+        ("visio", "/ThietKeSoDo?cheDo=visio", "fa-object-group", "Visio", "Mở file Visio (.vsdx), sửa rồi lưu ngược ra .vsdx"),
+        ("docx", "/TaiLieuOffice?loai=docx", "fa-file-word-o", "Word", "Tài liệu Word (.docx)"),
+        ("xlsx", "/TaiLieuOffice?loai=xlsx", "fa-file-excel-o", "Excel", "Bảng tính Excel (.xlsx)"),
+        ("pptx", "/TaiLieuOffice?loai=pptx", "fa-file-powerpoint-o", "PowerPoint", "Trình chiếu PowerPoint (.pptx)"),
+    };
+}
+<nav class="tksd-che-do" aria-label="Chế độ">
+    @foreach (var (ma, url, icon, ten, moTa) in cacCheDo)
+    {
+        <a href="@url" class="tksd-che-do-nut tksd-che-do-@ma @(ma == Model ? "active" : "")" title="@moTa"
+           @(ma == Model ? "aria-current=page" : "")>
+            <i class="fa @icon"></i><span>@ten</span>
+        </a>
+    }
+</nav>

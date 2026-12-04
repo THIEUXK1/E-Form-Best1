@@ -1,7 +1,9 @@
-// Hộp "Mở" trên trang vẽ /ThietKeSoDo và trang soạn /TaiLieuOffice/{id}: danh sách sơ đồ + tài liệu Word/Excel/PowerPoint
-// theo tab, đổi tên / công khai / xoá bằng AJAX, tạo mới / tải lên file Office.
-// Mở 1 mục = điều hướng thật sang /ThietKeSoDo/{id} hoặc /TaiLieuOffice/{id} (trang bookmark được).
-// Dùng chung hàm gọi API qua window.TksdApi cho thiet-ke-so-do-ve.js và tai-lieu-office.js.
+// Dùng chung cho /ThietKeSoDo (vẽ sơ đồ, Visio) và /TaiLieuOffice (Word/Excel/PowerPoint):
+//  - window.TksdApi: gọi API JSON kèm token chống giả mạo, sinh mã gửi chống bấm 2 lần.
+//  - Hộp "Mở": mọi loại, theo tab Của tôi / Được chia sẻ / Tất cả.
+//  - Màn bắt đầu của 1 chế độ (#tksd-bat-dau): nút tạo mới / tải lên + danh sách đúng loại đó.
+//  - Thẻ: đổi tên / công khai / xoá bằng AJAX; mở = điều hướng thật sang trang bookmark được.
+// Chuyển chế độ là link thật (thanh chế độ) vì mỗi chế độ là 1 trang có bố cục riêng.
 (function () {
     'use strict';
 
@@ -35,16 +37,14 @@
 
     window.TksdApi = { goiJson: goiJson, taoMaGui: taoMaGui };
 
-    var hop = document.getElementById('tksd-hop-mo');
-    if (!hop) return;
-    var luoi = document.getElementById('tksd-luoi');
-    var oTrangThai = document.getElementById('tksd-trang-thai-ds');
-    var oLoiTao = document.getElementById('tksd-tao-moi-loi');
-    var oFileOffice = document.getElementById('tksd-file-office');
-    var phamVi = 'cua-toi';
-    var maGuiTao = taoMaGui(); // giữ tới khi tạo xong → bấm 2 lần không sinh 2 file
-
+    var TEN_CHE_DO = { 'so-do': 'sơ đồ', visio: 'sơ đồ Visio', docx: 'tài liệu Word', xlsx: 'bảng tính Excel', pptx: 'bản trình chiếu PowerPoint' };
     var ICON_OFFICE = { docx: 'fa-file-word-o', xlsx: 'fa-file-excel-o', pptx: 'fa-file-powerpoint-o' };
+    var LA_OFFICE = { docx: 1, xlsx: 1, pptx: 1 };
+
+    var hop = document.getElementById('tksd-hop-mo');
+    var batDau = document.getElementById('tksd-bat-dau');
+    var oFileOffice = document.getElementById('tksd-file-office');
+    var maGuiTao = taoMaGui(); // giữ tới khi tạo xong → bấm 2 lần không sinh 2 file
 
     function phanTu(tag, lop, chu) {
         var e = document.createElement(tag);
@@ -67,7 +67,6 @@
         return m ? m[3] + m[2] + m[1] + m[4] + m[5] : '';
     }
 
-    // Đưa sơ đồ và tài liệu Office về cùng 1 dạng
     function tuSoDo(x) {
         return Object.assign({}, x, { loaiMuc: 'so-do', id: x.idSoDo, url: '/ThietKeSoDo/' + x.idSoDo, apiGoc: '/ThietKeSoDo/' + x.idSoDo });
     }
@@ -75,9 +74,10 @@
         return Object.assign({}, x, { loaiMuc: 'office', id: x.idTaiLieu, url: '/TaiLieuOffice/' + x.idTaiLieu, apiGoc: '/TaiLieuOffice/' + x.idTaiLieu });
     }
 
-    function veThe(m) {
+    function veThe(m, hienChu) {
         var the = phanTu('div', 'tksd-the');
         the._m = m; // giữ dữ liệu gốc để vẽ lại thẻ sau khi đổi tên / công khai
+        the._hienChu = hienChu;
 
         var anh = phanTu('a', 'tksd-the-anh');
         anh.href = m.url;
@@ -90,7 +90,7 @@
         } else if (m.loaiMuc === 'office') {
             anh.appendChild(phanTu('i', 'fa ' + (ICON_OFFICE[m.loai] || 'fa-file-o') + ' tksd-the-trong tksd-loai-' + m.loai));
         } else {
-            anh.appendChild(phanTu('i', 'fa fa-sitemap tksd-the-trong'));
+            anh.appendChild(phanTu('i', 'fa ' + (m.tenFileGoc ? 'fa-object-group tksd-loai-vsdx' : 'fa-sitemap') + ' tksd-the-trong'));
         }
         the.appendChild(anh);
 
@@ -100,7 +100,7 @@
         ten.title = ten.textContent;
         than.appendChild(ten);
         than.appendChild(phanTu('div', 'tksd-the-phu', (m.nguoiCapNhat || m.nguoiTao || '') + ' · ' + m.ngayCapNhat));
-        if (phamVi !== 'cua-toi' && m.nguoiTao) than.appendChild(phanTu('div', 'tksd-the-phu', 'Chủ: ' + m.nguoiTao));
+        if (hienChu && m.nguoiTao) than.appendChild(phanTu('div', 'tksd-the-phu', 'Chủ: ' + m.nguoiTao));
         if (m.congKhai) than.appendChild(phanTu('span', 'tksd-nhan-cong-khai', 'Công khai'));
 
         if (m.duocSua) {
@@ -118,20 +118,27 @@
         return the;
     }
 
-    function napDanhSach() {
+    /// Nạp danh sách vào 1 lưới. cheDo null = mọi loại; có giá trị = chỉ loại đó (chỉ gọi nguồn cần thiết).
+    function napVao(luoi, oTrangThai, cheDo, phamVi) {
         oTrangThai.hidden = false;
         oTrangThai.textContent = 'Đang tải...';
         luoi.replaceChildren();
         var q = '?phamVi=' + encodeURIComponent(phamVi);
-        // Lỗi 1 nguồn (vd chưa có bảng Office) vẫn hiện nguồn còn lại
-        var mot = function (url, chuyen) {
+        var mot = function (url, chuyen) { // lỗi 1 nguồn (vd chưa có bảng Office) vẫn hiện nguồn còn lại
             return goiJson(url + q)
                 .then(function (kq) { return kq.thanhCong ? { ds: kq.duLieu.map(chuyen) } : { loi: kq.thongBao }; })
                 .catch(function (e) { return { loi: e.message }; });
         };
-        Promise.all([mot('/ThietKeSoDo/DanhSach', tuSoDo), mot('/TaiLieuOffice/DanhSach', tuOffice)])
+        var rong = Promise.resolve({ ds: [] });
+        var canSoDo = !cheDo || !LA_OFFICE[cheDo];
+        var canOffice = !cheDo || !!LA_OFFICE[cheDo];
+        Promise.all([canSoDo ? mot('/ThietKeSoDo/DanhSach', tuSoDo) : rong, canOffice ? mot('/TaiLieuOffice/DanhSach', tuOffice) : rong])
             .then(function (kq) {
-                var ds = (kq[0].ds || []).concat(kq[1].ds || []);
+                var ds = (kq[0].ds || []).concat(kq[1].ds || []).filter(function (m) {
+                    if (!cheDo) return true;
+                    if (m.loaiMuc === 'office') return m.loai === cheDo;
+                    return cheDo === 'visio' ? !!m.tenFileGoc : !m.tenFileGoc;
+                });
                 ds.sort(function (a, b) {
                     var ka = a.ngaySapXep ? a.ngaySapXep.slice(0, 12) : khoaNgay(a.ngayCapNhat);
                     var kb = b.ngaySapXep ? b.ngaySapXep.slice(0, 12) : khoaNgay(b.ngayCapNhat);
@@ -139,79 +146,31 @@
                 });
                 var loi = [kq[0].loi && 'Sơ đồ: ' + kq[0].loi, kq[1].loi && 'Tài liệu Office: ' + kq[1].loi].filter(Boolean).join(' · ');
                 if (!ds.length) {
+                    var loaiChu = cheDo ? TEN_CHE_DO[cheDo] : 'sơ đồ hay tài liệu';
                     oTrangThai.textContent = loi || (phamVi === 'cua-toi'
-                        ? 'Bạn chưa có sơ đồ hay tài liệu nào. Vẽ rồi bấm Ctrl+S, hoặc tạo mới / tải lên file Office ở trên.'
-                        : 'Chưa có mục nào.');
+                        ? 'Bạn chưa có ' + loaiChu + ' nào.'
+                        : 'Chưa có ' + loaiChu + ' nào được chia sẻ.');
                     return;
                 }
                 oTrangThai.hidden = !loi;
                 oTrangThai.textContent = loi;
-                ds.forEach(function (m) { luoi.appendChild(veThe(m)); });
+                ds.forEach(function (m) { luoi.appendChild(veThe(m, phamVi !== 'cua-toi')); });
             });
     }
 
-    function moHop() { hop.hidden = false; napDanhSach(); }
-    function dongHop() { hop.hidden = true; }
-
-    document.getElementById('tksd-nut-mo').addEventListener('click', moHop);
-    document.getElementById('tksd-nut-logo').addEventListener('click', moHop);
-    document.getElementById('tksd-dong-mo').addEventListener('click', dongHop);
-    hop.addEventListener('click', function (ev) { if (ev.target === hop) dongHop(); });
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !hop.hidden) dongHop(); });
-
-    // ---- Tạo mới Word/Excel/PowerPoint, tải lên file Office: xong thì mở trang soạn (điều hướng thật, bookmark được) ----
-    function khoaNutTao(khoa) {
-        hop.querySelectorAll('.tksd-nut-tao').forEach(function (b) { if (b.tagName === 'BUTTON') b.disabled = khoa; });
+    // Tab Của tôi / Được chia sẻ / Tất cả trong 1 vùng (hộp Mở hoặc màn bắt đầu)
+    function ganTab(vung, napLai) {
+        vung.addEventListener('click', function (ev) {
+            var tab = ev.target.closest('.tksd-tab-nut');
+            if (!tab || !vung.contains(tab)) return;
+            vung.querySelectorAll('.tksd-tab-nut').forEach(function (b) { b.classList.toggle('active', b === tab); });
+            napLai(tab.dataset.phamVi);
+        });
     }
-    function sauKhiTao(kq) {
-        if (!kq.thanhCong) throw new Error(kq.thongBao || 'Không tạo được tài liệu.');
-        maGuiTao = taoMaGui();
-        window.location.href = kq.duLieu.url;
-    }
-    function loiTao(e) { oLoiTao.textContent = e.message; khoaNutTao(false); }
 
-    hop.addEventListener('click', function (ev) {
-        var nutTao = ev.target.closest('[data-tao]');
-        if (!nutTao) return;
-        var loai = nutTao.dataset.tao;
-        var ten = window.prompt('Tên tài liệu mới:', '');
-        if (ten == null) return;
-        oLoiTao.textContent = 'Đang tạo...';
-        khoaNutTao(true);
-        goiJson('/TaiLieuOffice/TaoMoi', { method: 'POST', body: JSON.stringify({ loai: loai, ten: ten.trim(), maGui: maGuiTao }) })
-            .then(sauKhiTao).catch(loiTao);
-    });
-
-    document.getElementById('tksd-nut-tai-len').addEventListener('click', function () { oFileOffice.click(); });
-    oFileOffice.addEventListener('change', function () {
-        var f = oFileOffice.files && oFileOffice.files[0];
-        oFileOffice.value = '';
-        if (!f) return;
-        if (/\.(doc|xls|ppt)$/i.test(f.name)) { oLoiTao.textContent = 'File đời cũ: mở bằng Office rồi Lưu thành .docx/.xlsx/.pptx trước.'; return; }
-        if (!/\.(docx|xlsx|pptx)$/i.test(f.name)) { oLoiTao.textContent = 'Chỉ nhận file .docx, .xlsx, .pptx.'; return; }
-        if (f.size > 50 * 1024 * 1024) { oLoiTao.textContent = 'File quá lớn (tối đa 50 MB).'; return; }
-        var fd = new FormData();
-        fd.append('file', f);
-        fd.append('maGui', maGuiTao);
-        oLoiTao.textContent = 'Đang tải lên ' + f.name + '...';
-        khoaNutTao(true);
-        fetch('/TaiLieuOffice/TaiLen', {
-            method: 'POST', body: fd,
-            headers: { 'Accept': 'application/json', 'RequestVerificationToken': layToken() }
-        }).then(docJson).then(sauKhiTao).catch(loiTao);
-    });
-
-    // ---- Tab, đổi tên / công khai / xoá trên thẻ ----
-    hop.addEventListener('click', function (ev) {
-        var tab = ev.target.closest('.tksd-tab-nut');
-        if (tab) {
-            hop.querySelectorAll('.tksd-tab-nut').forEach(function (b) { b.classList.toggle('active', b === tab); });
-            phamVi = tab.dataset.phamVi;
-            napDanhSach();
-            return;
-        }
-
-        var nut = ev.target.closest('.tksd-doi-ten, .tksd-cong-khai, .tksd-xoa');
+    // Đổi tên / công khai / xoá trên thẻ (mọi lưới)
+    document.addEventListener('click', function (ev) {
+        var nut = ev.target.closest('.tksd-the .tksd-doi-ten, .tksd-the .tksd-cong-khai, .tksd-the .tksd-xoa');
         if (!nut) return;
         var the = nut.closest('.tksd-the');
         var m = the._m;
@@ -238,13 +197,103 @@
                 document.dispatchEvent(new CustomEvent('tksd:capnhat', {
                     detail: { id: m.id, loaiMuc: m.loaiMuc, xoa: nut.classList.contains('tksd-xoa'), duLieu: kq.duLieu }
                 }));
-                if (nut.classList.contains('tksd-xoa')) {
-                    the.remove();
-                    if (!luoi.children.length) { oTrangThai.hidden = false; oTrangThai.textContent = 'Chưa có mục nào.'; }
-                    return;
-                }
-                the.replaceWith(veThe(Object.assign({}, m, { ten: kq.duLieu.ten, congKhai: kq.duLieu.congKhai })));
+                if (nut.classList.contains('tksd-xoa')) { the.remove(); return; }
+                the.replaceWith(veThe(Object.assign({}, m, { ten: kq.duLieu.ten, congKhai: kq.duLieu.congKhai }), the._hienChu));
             })
             .catch(function (e) { oLoi.textContent = e.message; nut.disabled = false; });
     });
+
+    // ---- Tạo mới / tải lên file Office, mở file Visio (nút có ở hộp Mở và màn bắt đầu) ----
+    var oLoiDangDung = null; // ô báo lỗi cạnh nút vừa bấm
+    function oLoiGan(nut) {
+        var vung = nut.closest('.tksd-tao-moi, .tksd-bat-dau-tao');
+        return vung ? vung.querySelector('.tksd-tao-moi-loi') : null;
+    }
+    function baoTao(chu) { if (oLoiDangDung) oLoiDangDung.textContent = chu; }
+    function khoaNutTao(khoa) {
+        document.querySelectorAll('[data-tao], [data-tai-len]').forEach(function (b) { b.disabled = khoa; });
+    }
+    function sauKhiTao(kq) {
+        if (!kq.thanhCong) throw new Error(kq.thongBao || 'Không tạo được tài liệu.');
+        maGuiTao = taoMaGui();
+        window.location.href = kq.duLieu.url;
+    }
+    function loiTao(e) { baoTao(e.message); khoaNutTao(false); }
+
+    document.addEventListener('click', function (ev) {
+        var nut = ev.target.closest('[data-tao], [data-tai-len], [data-mo-visio]');
+        if (!nut) return;
+        oLoiDangDung = oLoiGan(nut);
+        baoTao('');
+
+        if (nut.hasAttribute('data-mo-visio')) {
+            // Visio cần trình vẽ draw.io: trang vẽ có ô chọn file thì bấm thẳng, trang khác thì sang chế độ Visio
+            var oVisio = document.getElementById('tksd-file-visio');
+            if (oVisio) { if (hop) hop.hidden = true; oVisio.click(); }
+            else window.location.href = '/ThietKeSoDo?cheDo=visio';
+            return;
+        }
+
+        if (nut.hasAttribute('data-tai-len')) {
+            var loaiTai = nut.dataset.taiLen; // rỗng = mọi loại Office
+            oFileOffice.accept = loaiTai ? '.' + loaiTai + ',.' + loaiTai.slice(0, 3) : '.docx,.xlsx,.pptx,.doc,.xls,.ppt';
+            oFileOffice.click();
+            return;
+        }
+
+        var loai = nut.dataset.tao;
+        var ten = window.prompt('Tên ' + TEN_CHE_DO[loai] + ' mới:', '');
+        if (ten == null) return;
+        baoTao('Đang tạo...');
+        khoaNutTao(true);
+        goiJson('/TaiLieuOffice/TaoMoi', { method: 'POST', body: JSON.stringify({ loai: loai, ten: ten.trim(), maGui: maGuiTao }) })
+            .then(sauKhiTao).catch(loiTao);
+    });
+
+    if (oFileOffice) {
+        oFileOffice.addEventListener('change', function () {
+            var f = oFileOffice.files && oFileOffice.files[0];
+            oFileOffice.value = '';
+            if (!f) return;
+            if (/\.(doc|xls|ppt)$/i.test(f.name)) { baoTao('File đời cũ: mở bằng Office rồi Lưu thành .docx/.xlsx/.pptx trước.'); return; }
+            if (!/\.(docx|xlsx|pptx)$/i.test(f.name)) { baoTao('Chỉ nhận file .docx, .xlsx, .pptx.'); return; }
+            if (f.size > 50 * 1024 * 1024) { baoTao('File quá lớn (tối đa 50 MB).'); return; }
+            var fd = new FormData();
+            fd.append('file', f);
+            fd.append('maGui', maGuiTao);
+            baoTao('Đang tải lên ' + f.name + '...');
+            khoaNutTao(true);
+            fetch('/TaiLieuOffice/TaiLen', {
+                method: 'POST', body: fd,
+                headers: { 'Accept': 'application/json', 'RequestVerificationToken': layToken() }
+            }).then(docJson).then(sauKhiTao).catch(loiTao);
+        });
+    }
+
+    // ---- Hộp "Mở" (mọi loại) ----
+    if (hop) {
+        var luoiHop = document.getElementById('tksd-luoi');
+        var ttHop = document.getElementById('tksd-trang-thai-ds');
+        var phamViHop = 'cua-toi';
+        var napHop = function () { napVao(luoiHop, ttHop, null, phamViHop); };
+        var moHop = function () { hop.hidden = false; napHop(); };
+        var dongHop = function () { hop.hidden = true; };
+        ganTab(hop, function (pv) { phamViHop = pv; napHop(); });
+        document.getElementById('tksd-nut-mo').addEventListener('click', moHop);
+        document.getElementById('tksd-nut-logo').addEventListener('click', moHop);
+        document.getElementById('tksd-dong-mo').addEventListener('click', dongHop);
+        hop.addEventListener('click', function (ev) { if (ev.target === hop) dongHop(); });
+        document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !hop.hidden) dongHop(); });
+    }
+
+    // ---- Màn bắt đầu của chế độ (Visio / Word / Excel / PowerPoint) ----
+    if (batDau) {
+        var cheDoBd = batDau.dataset.cheDo;
+        var phamViBd = 'cua-toi';
+        var napBd = function () {
+            napVao(document.getElementById('tksd-bd-luoi'), document.getElementById('tksd-bd-trang-thai'), cheDoBd, phamViBd);
+        };
+        ganTab(batDau, function (pv) { phamViBd = pv; napBd(); });
+        napBd();
+    }
 })();

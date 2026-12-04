@@ -1,0 +1,60 @@
+@* Màn bắt đầu của 1 chế độ (Visio / Word / Excel / PowerPoint), giống màn "Mới" của Office:
+   hàng thẻ tạo mới / tải lên ở trên, danh sách đúng loại đó ở dưới (thiet-ke-so-do.js nạp qua AJAX).
+   Model = (chế độ, có phải quản trị). Visio: phủ lên trình vẽ, mở file xong thì gỡ đi (thiet-ke-so-do-ve.js). *@
+@model (string CheDo, bool LaQuanTri)
+@{
+    var (icon, ten, moTa) = Model.CheDo switch
+    {
+        "visio" => ("fa-object-group", "Visio", "Mở file .vsdx trên máy, sửa bằng trình vẽ rồi lưu: bản gốc giữ nguyên, bản sửa ghi ra .vsdx trên thư mục BanVeIT."),
+        "docx" => ("fa-file-word-o", "Word", "Soạn tài liệu .docx ngay trên web, lưu thẳng vào thư mục BanVeIT của bạn."),
+        "xlsx" => ("fa-file-excel-o", "Excel", "Làm bảng tính .xlsx ngay trên web, lưu thẳng vào thư mục BanVeIT của bạn."),
+        "pptx" => ("fa-file-powerpoint-o", "PowerPoint", "Soạn bản trình chiếu .pptx ngay trên web, lưu thẳng vào thư mục BanVeIT của bạn."),
+        _ => ("fa-file-o", "", "")
+    };
+}
+<section class="tksd-bat-dau" id="tksd-bat-dau" data-che-do="@Model.CheDo">
+    <div class="tksd-bat-dau-trong">
+        <div class="tksd-bat-dau-tieu-de">
+            <i class="fa @icon"></i>
+            <div>
+                <h1>@ten</h1>
+                <p>@moTa</p>
+            </div>
+        </div>
+
+        <div class="tksd-bat-dau-tao">
+            @if (Model.CheDo == "visio")
+            {
+                <button type="button" class="tksd-the-tao" data-mo-visio>
+                    <i class="fa fa-folder-open-o"></i><b>Mở file Visio</b><small>.vsdx trên máy của bạn</small>
+                </button>
+                <a href="/ThietKeSoDo" class="tksd-the-tao tksd-the-tao-phu">
+                    <i class="fa fa-sitemap"></i><b>Vẽ sơ đồ trống</b><small>Không cần file Visio</small>
+                </a>
+            }
+            else
+            {
+                <button type="button" class="tksd-the-tao" data-tao="@Model.CheDo">
+                    <i class="fa fa-plus"></i><b>@ten trống</b><small>Tạo file .@Model.CheDo mới</small>
+                </button>
+                <button type="button" class="tksd-the-tao tksd-the-tao-phu" data-tai-len="@Model.CheDo">
+                    <i class="fa fa-upload"></i><b>Tải lên</b><small>File .@Model.CheDo có sẵn trên máy</small>
+                </button>
+            }
+            <span class="tksd-tao-moi-loi"></span>
+        </div>
+
+        <div class="tksd-bat-dau-ds">
+            <div class="tksd-tab" role="tablist">
+                <button type="button" class="tksd-tab-nut active" data-pham-vi="cua-toi">Của tôi</button>
+                <button type="button" class="tksd-tab-nut" data-pham-vi="cong-khai">Được chia sẻ</button>
+                @if (Model.LaQuanTri)
+                {
+                    <button type="button" class="tksd-tab-nut" data-pham-vi="tat-ca">Tất cả</button>
+                }
+            </div>
+            <div class="tksd-trang-thai-ds" id="tksd-bd-trang-thai">Đang tải...</div>
+            <div class="tksd-luoi" id="tksd-bd-luoi"></div>
+        </div>
+    </div>
+</section>

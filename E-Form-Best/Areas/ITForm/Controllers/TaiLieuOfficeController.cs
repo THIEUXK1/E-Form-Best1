@@ -100,6 +100,18 @@ namespace E_Form_Best.Areas.ITForm.Controllers
 
         // ============================ Trang soạn ============================
 
+        /// <summary>Màn bắt đầu của chế độ Word / Excel / PowerPoint: tạo mới, tải lên, danh sách đúng loại.</summary>
+        [HttpGet("/TaiLieuOffice")]
+        public IActionResult BatDau(string? loai)
+        {
+            loai = (loai ?? "").ToLowerInvariant();
+            if (!CacLoai.TryGetValue(loai, out var l)) loai = "docx";
+            ViewBag.CheDo = loai;
+            ViewBag.TenLoai = CacLoai[loai].Ten;
+            ViewBag.LaQuanTri = LaQuanTri();
+            return View();
+        }
+
         /// <summary>Trang soạn toàn màn hình; bookmark được nên là điều hướng thật.</summary>
         [HttpGet("/TaiLieuOffice/{id:int}")]
         public async Task<IActionResult> Soan(int id)
@@ -117,6 +129,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
             ViewBag.DuocSua = DuocSua(tl);
             ViewBag.CongKhai = tl.CongKhai;
             ViewBag.LaQuanTri = LaQuanTri();
+            ViewBag.CheDo = tl.Loai;
             ViewBag.DocUrl = DocUrl; // địa chỉ máy chủ OnlyOffice để nạp api.js, không phải bí mật
             return View();
         }

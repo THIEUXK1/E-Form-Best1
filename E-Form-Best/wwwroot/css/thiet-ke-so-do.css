@@ -57,6 +57,35 @@
 }
 .tksd-nut-nha:hover { background: #f1f3f4; color: #000; }
 
+/* ---- Thanh chọn chế độ (Sơ đồ / Visio / Word / Excel / PowerPoint): giữa đầu trang, chỗ trống trên hàng menu draw.io ---- */
+.tksd-che-do {
+    position: absolute; left: 50%; top: 7px; transform: translateX(-50%); z-index: 21;
+    display: flex; gap: 2px; padding: 3px; background: #e3e5e8; border-radius: 8px;
+}
+.tksd-che-do-nut {
+    height: 28px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px;
+    font: 13px Helvetica, Arial, sans-serif; color: #3c4043; white-space: nowrap; cursor: pointer;
+    background: transparent; border: 0; border-radius: 6px;
+}
+.tksd-che-do-nut, .tksd-che-do-nut:hover { text-decoration: none; }
+.tksd-che-do-nut i { font-size: 15px; }
+.tksd-che-do-nut:hover { background: #f1f3f4; color: #000; }
+.tksd-che-do-nut.active { background: #fff; color: #000; font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+.tksd-che-do-so-do i { color: #1a73e8; }
+.tksd-che-do-visio i, .tksd-loai-vsdx { color: #3955a3; }
+.tksd-che-do-docx i { color: #2b579a; }
+.tksd-che-do-xlsx i { color: #217346; }
+.tksd-che-do-pptx i { color: #b7472a; }
+.tksd-nut-tao[hidden] { display: none; }
+/* Tên + trạng thái dừng trước nửa trái thanh chế độ (thanh rộng ~480px, chỉ icon thì ~200px) */
+.tksd-dau-giua { max-width: calc(50% - 300px); }
+@media (max-width: 1280px) {
+    .tksd-che-do-nut span { display: none; }
+    .tksd-che-do-nut { padding: 0 9px; }
+    .tksd-dau-giua { max-width: calc(50% - 160px); }
+}
+@media (max-width: 760px) { .tksd-dau-giua { max-width: none; } }
+
 /* ---- Hộp Chia sẻ (thả xuống dưới nút) ---- */
 .tksd-chia-se {
     position: absolute; top: 52px; right: 46px; z-index: 30; width: 360px; padding: 16px;
@@ -178,5 +207,84 @@
 
 @media (max-width: 760px) {
     .tksd-trang-thai { display: none; }
+    .tksd-che-do { position: static; transform: none; align-self: center; margin-top: 14px; }
     .tksd-chia-se { right: 8px; width: calc(100vw - 16px); }
 }
+
+/* ===== Bố cục theo chế độ (body.tksd-cd-*) — mỗi chế độ 1 màu chủ đạo như ứng dụng gốc ===== */
+.tksd-ve-body { --tksd-mau: #1a73e8; --tksd-mau-nhat: #e8f0fe; }
+.tksd-cd-visio { --tksd-mau: #3955a3; --tksd-mau-nhat: #e6eaf5; }
+.tksd-cd-docx { --tksd-mau: #2b579a; --tksd-mau-nhat: #e5ecf6; }
+.tksd-cd-xlsx { --tksd-mau: #217346; --tksd-mau-nhat: #e3f1e8; }
+.tksd-cd-pptx { --tksd-mau: #b7472a; --tksd-mau-nhat: #f8e7e2; }
+.tksd-logo { background: var(--tksd-mau); }
+.tksd-logo:hover { background: var(--tksd-mau); filter: brightness(.88); }
+.tksd-che-do-nut.active { box-shadow: inset 0 -3px 0 var(--tksd-mau), 0 1px 3px rgba(0, 0, 0, .15); }
+.tksd-tab-nut.active { color: var(--tksd-mau); border-bottom-color: var(--tksd-mau); }
+.tksd-nut-chia-se { color: var(--tksd-mau); background: var(--tksd-mau-nhat); }
+.tksd-nut-chia-se:hover { background: var(--tksd-mau-nhat); filter: brightness(.95); }
+/* Office: đầu trang mang màu ứng dụng, giống thanh tiêu đề Word/Excel/PowerPoint */
+.tksd-cd-docx .tksd-dau, .tksd-cd-xlsx .tksd-dau, .tksd-cd-pptx .tksd-dau { background: var(--tksd-mau-nhat); }
+
+/* Nhóm nút phải luôn sát mép phải (vùng tên bị giới hạn độ rộng để chừa chỗ thanh chế độ) */
+.tksd-dau-phai { margin-left: auto; justify-content: flex-end; }
+.tksd-ten-tinh { display: inline-block; width: auto; border: 0; font-weight: 600; }
+
+/* ===== Màn bắt đầu của chế độ (Visio / Word / Excel / PowerPoint) ===== */
+.tksd-bat-dau { position: absolute; inset: 0; z-index: 8; overflow: auto; background: #f8f9fa; }
+.tksd-bat-dau-trong { max-width: 1100px; margin: 0 auto; padding: 28px 32px 40px; }
+.tksd-bat-dau-tieu-de { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+.tksd-bat-dau-tieu-de > i {
+    width: 56px; height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 30px; color: #fff; background: var(--tksd-mau); border-radius: 12px;
+}
+.tksd-bat-dau-tieu-de h1 { margin: 0 0 4px; font-size: 24px; font-weight: 600; color: #202124; }
+.tksd-bat-dau-tieu-de p { margin: 0; color: #5f6368; font-size: 13px; }
+.tksd-bat-dau-tao { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 26px; }
+.tksd-the-tao {
+    width: 200px; height: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    font: inherit; color: #202124; text-decoration: none; cursor: pointer;
+    background: #fff; border: 2px solid var(--tksd-mau); border-radius: 10px; transition: box-shadow .15s, transform .15s;
+}
+.tksd-the-tao:hover { box-shadow: 0 4px 14px rgba(0, 0, 0, .12); transform: translateY(-1px); color: #000; text-decoration: none; }
+.tksd-the-tao:disabled { opacity: .5; cursor: default; transform: none; box-shadow: none; }
+.tksd-the-tao i { font-size: 30px; color: var(--tksd-mau); }
+.tksd-the-tao b { font-size: 14px; }
+.tksd-the-tao small { font-size: 12px; color: #5f6368; }
+.tksd-the-tao-phu { border: 1px solid #dadce0; }
+.tksd-bat-dau-ds { background: #fff; border: 1px solid #e8eaed; border-radius: 10px; padding: 0 18px 18px; }
+.tksd-bat-dau-ds .tksd-tab { height: 46px; border-bottom: 1px solid #e8eaed; margin-bottom: 16px; }
+.tksd-bat-dau-ds .tksd-trang-thai-ds { padding: 40px 0; }
+
+/* ===== Trình soạn OnlyOffice (body.tlo-soan) =====
+   Không chèn CSS vào iframe OnlyOffice được (khác nguồn) nên không thụt menu chừa chỗ như draw.io →
+   logo không đè xuống iframe nữa: đầu trang cao đủ chứa logo, các phần căn giữa theo chiều dọc. */
+.tlo-soan .tksd-dau { height: 52px; align-items: center; }
+.tlo-soan .tksd-logo { top: 6px; }
+.tlo-soan .tksd-dau-giua, .tlo-soan .tksd-dau-phai { align-self: center; margin-top: 0; }
+.tlo-soan .tksd-che-do { top: 50%; transform: translate(-50%, -50%); }
+@media (max-width: 760px) { .tlo-soan .tksd-che-do { transform: none; margin-top: 0; } }
+
+/* ===== Thanh chế độ nổi bật: khung trắng có bóng, mỗi nút mang màu ứng dụng của nó (--m đậm, --mn nhạt);
+   nút đang mở tô đặc màu đó, chữ trắng — nhìn một lần biết đang ở Sơ đồ / Visio / Word / Excel / PowerPoint ===== */
+.tksd-che-do {
+    gap: 3px; padding: 3px; background: #fff; border: 1px solid #dadce0; border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, .12), 0 2px 8px rgba(60, 64, 67, .10);
+}
+.tksd-che-do-so-do { --m: #1a73e8; --mn: #e8f0fe; }
+.tksd-che-do-visio { --m: #3955a3; --mn: #e6eaf5; }
+.tksd-che-do-docx  { --m: #2b579a; --mn: #e5ecf6; }
+.tksd-che-do-xlsx  { --m: #217346; --mn: #e3f1e8; }
+.tksd-che-do-pptx  { --m: #b7472a; --mn: #f8e7e2; }
+.tksd-che-do-nut {
+    height: 30px; padding: 0 14px; border-radius: 7px; font-weight: 500; color: #3c4043;
+    transition: background-color .15s, color .15s, box-shadow .15s;
+}
+.tksd-che-do-nut i { font-size: 16px; color: var(--m); transition: color .15s; }
+.tksd-che-do-nut:hover { background: var(--mn); color: var(--m); }
+.tksd-che-do-nut.active, .tksd-che-do-nut.active:hover {
+    background: var(--m); color: #fff; font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .25), inset 0 -2px 0 rgba(0, 0, 0, .18);
+}
+.tksd-che-do-nut.active i { color: #fff; }
+.tksd-che-do-nut:focus-visible { outline: 2px solid var(--m); outline-offset: 1px; }
