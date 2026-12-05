@@ -1,0 +1,86 @@
+@{
+    // Chế độ AutoCAD: xem file .dwg/.dxf chọn từ máy, đọc ngay trên trình duyệt (wwwroot/cad-viewer), không lưu máy chủ.
+    // Toàn màn hình, không dùng _Layout — cùng khung đầu trang với trang vẽ sơ đồ (Ve.cshtml).
+    Layout = null;
+    var laQuanTri = ViewBag.LaQuanTri as bool? ?? false;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AutoCAD - Thiết kế sơ đồ</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23c4161c'/%3E%3Cpath d='M6 18L12 5l6 13M8.6 13h6.8' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612052200">
+    <script src="~/js/google-translate-init.js?v=2"></script>
+    <script async src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+</head>
+<body class="tksd-ve-body tksd-cd-autocad" data-khong-zoom>
+    @Html.AntiForgeryToken()
+
+    <header class="tksd-dau">
+        <button type="button" class="tksd-logo" id="tksd-nut-logo" title="Mở sơ đồ / tài liệu khác">
+            @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_IconThietKeSoDo.cshtml")
+        </button>
+        <div class="tksd-dau-giua">
+            <span class="tksd-ten tksd-ten-tinh" id="tksd-ten" translate="no">AutoCAD</span>
+            <span class="tksd-nhan-chi-xem"><i class="fa fa-eye"></i> Chỉ xem</span>
+            <span class="tksd-trang-thai" id="tksd-trang-thai">Chọn file .dwg / .dxf để xem</span>
+        </div>
+        @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoCheDo.cshtml", "autocad")
+        <div class="tksd-dau-phai">
+            @* Cùng id với nút ngôn ngữ ở _Layout để form-layout-chung.js gắn vào (đổi chung mọi trang) *@
+            <div class="tksd-ngon-ngu" translate="no">
+                <button type="button" class="tksd-nut-nhat" id="btnLanguage" title="Ngôn ngữ">
+                    <i class="fa fa-globe"></i> <span id="currentLangText">Tiếng Việt</span> <i class="fa fa-angle-down"></i>
+                </button>
+                <div id="langDropdown" class="tksd-ngon-ngu-ds">
+                    <a href="#" class="lang-item" id="lang-vi" data-ngon-ngu="vi" data-nhan="Tiếng Việt"><span>Tiếng Việt</span> <i class="fa fa-check"></i></a>
+                    <a href="#" class="lang-item" id="lang-en" data-ngon-ngu="en" data-nhan="English"><span>English</span> <i class="fa fa-check"></i></a>
+                    <a href="#" class="lang-item" id="lang-zh-CN" data-ngon-ngu="zh-CN" data-nhan="中文"><span>中文</span> <i class="fa fa-check"></i></a>
+                </div>
+                <div id="google_translate_element" hidden></div>
+            </div>
+            <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
+            <button type="button" class="tksd-nut-chia-se" id="tksd-nut-chon-cad"><i class="fa fa-upload"></i> Mở file CAD</button>
+            <a href="/" class="tksd-nut-nha" title="Về trang chủ E-Form"><i class="fa fa-home"></i></a>
+        </div>
+    </header>
+
+    <div class="tksd-vung-ve" id="tksd-vung-cad">
+        @* Bộ xem CAD vẽ vào đây (canvas + thanh công cụ của bộ xem); translate="no" để Google Translate không đụng vào *@
+        <div class="tksd-cad-khung" id="tksd-cad-khung" translate="no"></div>
+
+        @* Màn bắt đầu: chọn / kéo thả file; ẩn khi đã mở được bản vẽ *@
+        <section class="tksd-bat-dau tksd-cad-bat-dau" id="tksd-cad-bat-dau">
+            <div class="tksd-bat-dau-trong">
+                <div class="tksd-bat-dau-tieu-de">
+                    <i class="fa fa-cube"></i>
+                    <div>
+                        <h1>AutoCAD</h1>
+                        <p>Xem bản vẽ .dwg / .dxf ngay trên web: phóng to, kéo, bật tắt layer, đo khoảng cách. File chỉ đọc trên máy bạn, không tải lên máy chủ.</p>
+                    </div>
+                </div>
+                <div class="tksd-cad-tha" id="tksd-cad-tha">
+                    <i class="fa fa-cloud-upload"></i>
+                    <b>Kéo thả file .dwg / .dxf vào đây</b>
+                    <span>hoặc</span>
+                    <button type="button" class="tksd-the-tao tksd-cad-nut-chon" data-chon-cad>
+                        <i class="fa fa-folder-open-o"></i><b>Chọn file trên máy</b><small>.dwg, .dxf — tối đa 100 MB</small>
+                    </button>
+                    <div class="tksd-cad-loi" id="tksd-cad-loi" hidden></div>
+                </div>
+            </div>
+        </section>
+    </div>
+    <input type="file" id="tksd-file-cad" accept=".dwg,.dxf" hidden>
+
+    @* Hộp Mở: sơ đồ + tài liệu Office, kèm thanh Tạo mới (dùng chung với trang vẽ) *@
+    @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopMo.cshtml", laQuanTri)
+
+    <script src="~/js/form-layout-chung.js?v=3"></script>
+    <script src="~/js/thiet-ke-so-do.js?v=8"></script>
+    <script src="~/js/thiet-ke-so-do-autocad.js?v=1" data-goc="/cad-viewer/"></script>
+</body>
+</html>

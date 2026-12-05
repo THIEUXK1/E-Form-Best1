@@ -93,9 +93,9 @@ body.tksd-ve-body { top: 0 !important; }
 .tksd-che-do-xlsx i { color: #217346; }
 .tksd-che-do-pptx i { color: #b7472a; }
 .tksd-nut-tao[hidden] { display: none; }
-/* Tên + trạng thái dừng trước nửa trái thanh chế độ (thanh rộng ~480px, chỉ icon thì ~200px) */
-.tksd-dau-giua { max-width: calc(50% - 300px); }
-@media (max-width: 1280px) {
+/* Tên + trạng thái dừng trước nửa trái thanh chế độ (thanh rộng ~600px, chỉ icon thì ~240px) */
+.tksd-dau-giua { max-width: calc(50% - 360px); }
+@media (max-width: 1440px) {
     .tksd-che-do-nut span { display: none; }
     .tksd-che-do-nut { padding: 0 9px; }
     .tksd-dau-giua { max-width: calc(50% - 160px); }
@@ -304,3 +304,20 @@ body.tksd-ve-body { top: 0 !important; }
 }
 .tksd-che-do-nut.active i { color: #fff; }
 .tksd-che-do-nut:focus-visible { outline: 2px solid var(--m); outline-offset: 1px; }
+
+/* ===== Chế độ AutoCAD (/ThietKeSoDo/AutoCad): xem .dwg/.dxf bằng bộ xem tự host wwwroot/cad-viewer ===== */
+.tksd-cd-autocad { --tksd-mau: #c4161c; --tksd-mau-nhat: #fbe9e9; }
+.tksd-che-do-autocad i { color: #c4161c; }
+.tksd-cad-khung { position: absolute; inset: 0; visibility: hidden; background: #fff; }
+.tksd-cad-khung.tksd-cad-hien { visibility: visible; }
+.tksd-cad-bat-dau[hidden] { display: none; }
+.tksd-cad-tha {
+    display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 20px;
+    color: #5f6368; text-align: center; background: #fff;
+    border: 2px dashed #dadce0; border-radius: 12px; transition: border-color .15s, background .15s;
+}
+.tksd-cad-tha > i { font-size: 46px; color: var(--tksd-mau); }
+.tksd-cad-tha > b { font-size: 16px; color: #202124; }
+.tksd-cad-tha.dang-keo { border-color: var(--tksd-mau); background: var(--tksd-mau-nhat); }
+.tksd-cad-loi { max-width: 640px; padding: 10px 14px; background: #fce8e6; color: #a50e0e; border-radius: 8px; }
+.tksd-cad-loi[hidden] { display: none; }

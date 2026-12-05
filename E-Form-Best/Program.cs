@@ -490,8 +490,12 @@ app.Use(async (context, next) =>
     await next();
 });
 
+// Font CAD .shx (bộ xem AutoCAD tự host ở wwwroot/cad-viewer) không có trong bảng MIME mặc định → không thêm là 404.
+var kieuFileTinh = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+kieuFileTinh.Mappings[".shx"] = "application/octet-stream";
 app.UseStaticFiles(new StaticFileOptions
 {
+    ContentTypeProvider = kieuFileTinh,
     // Cho phép trình duyệt cache lib/css/js 7 ngày, giảm tải lại các file tĩnh không đổi mỗi lần chuyển trang.
     // Ngoại trừ sw.js: service worker cần luôn được trình duyệt kiểm tra lại để nhận bản cập nhật kịp thời.
     OnPrepareResponse = ctx =>

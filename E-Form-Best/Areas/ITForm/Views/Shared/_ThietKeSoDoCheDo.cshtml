@@ -1,5 +1,5 @@
 @* Thanh chọn chế độ trên đầu trang /ThietKeSoDo và /TaiLieuOffice.
-   Model = chế độ đang mở (so-do / visio / docx / xlsx / pptx) → tô sáng; body mang lớp tksd-cd-<chế độ> để đổi màu.
+   Model = chế độ đang mở (so-do / visio / autocad / docx / xlsx / pptx) → tô sáng; body mang lớp tksd-cd-<chế độ> để đổi màu.
    Mỗi chế độ là 1 trang có bố cục riêng (bookmark được) nên dùng link thật, không phải nút AJAX. *@
 @model string
 @{
@@ -7,6 +7,7 @@
     {
         ("so-do", "/ThietKeSoDo", "fa-sitemap", "Sơ đồ", "Vẽ sơ đồ bằng draw.io"),
         ("visio", "/ThietKeSoDo?cheDo=visio", "fa-object-group", "Visio", "Mở file Visio (.vsdx), sửa rồi lưu ngược ra .vsdx"),
+        ("autocad", "/ThietKeSoDo/AutoCad", "fa-cube", "AutoCAD", "Xem bản vẽ AutoCAD (.dwg, .dxf) từ máy, không lưu lên máy chủ"),
         ("docx", "/TaiLieuOffice?loai=docx", "fa-file-word-o", "Word", "Tài liệu Word (.docx)"),
         ("xlsx", "/TaiLieuOffice?loai=xlsx", "fa-file-excel-o", "Excel", "Bảng tính Excel (.xlsx)"),
         ("pptx", "/TaiLieuOffice?loai=pptx", "fa-file-powerpoint-o", "PowerPoint", "Trình chiếu PowerPoint (.pptx)"),

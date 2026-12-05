@@ -171,6 +171,17 @@ namespace E_Form_Best.Areas.ITForm.Controllers
             return View("Ve");
         }
 
+        /// <summary>
+        /// Chế độ AutoCAD: chỉ XEM file .dwg/.dxf chọn từ máy. File đọc ngay trên trình duyệt
+        /// (bộ xem tự host ở wwwroot/cad-viewer, DWG đọc bằng LibreDWG WebAssembly) — không gửi lên máy chủ, không lưu DB.
+        /// </summary>
+        [HttpGet("/ThietKeSoDo/AutoCad")]
+        public IActionResult AutoCad()
+        {
+            ViewBag.LaQuanTri = LaQuanTri();
+            return View();
+        }
+
         /// <summary>phamVi: "cua-toi" (mặc định) / "cong-khai" (của người khác đã công khai) / "tat-ca" (chỉ quản trị).</summary>
         [HttpGet("/ThietKeSoDo/DanhSach")]
         public async Task<IActionResult> DanhSach(string? phamVi)

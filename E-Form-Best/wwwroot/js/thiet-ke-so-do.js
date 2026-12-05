@@ -270,6 +270,15 @@
         });
     }
 
+    // ---- Nút ngôn ngữ trên đầu trang: dùng chung changeLanguageGTranslate (form-layout-chung.js) → đổi luôn
+    // ở mọi layout khác. Hàm đó tải lại trang; trang vẽ có thay đổi chưa lưu thì beforeunload tự hỏi lại.
+    document.addEventListener('click', function (ev) {
+        var muc = ev.target.closest('[data-ngon-ngu]');
+        if (!muc || typeof changeLanguageGTranslate !== 'function') return;
+        ev.preventDefault();
+        changeLanguageGTranslate(muc.dataset.ngonNgu, muc.dataset.nhan);
+    });
+
     // ---- Hộp "Mở" (mọi loại) ----
     if (hop) {
         var luoiHop = document.getElementById('tksd-luoi');

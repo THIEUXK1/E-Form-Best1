@@ -375,14 +375,6 @@
     document.addEventListener('click', function (ev) {
         if (!hopChiaSe.hidden && !hopChiaSe.contains(ev.target)) hopChiaSe.hidden = true;
     });
-    // ---- Ngôn ngữ: dùng chung changeLanguageGTranslate (form-layout-chung.js) → đổi luôn ở mọi layout khác.
-    // Hàm đó tải lại trang; có thay đổi chưa lưu thì beforeunload bên dưới tự hỏi lại.
-    document.addEventListener('click', function (ev) {
-        var muc = ev.target.closest('[data-ngon-ngu]');
-        if (!muc || typeof changeLanguageGTranslate !== 'function') return;
-        ev.preventDefault();
-        changeLanguageGTranslate(muc.dataset.ngonNgu, muc.dataset.nhan);
-    });
     oCongKhai.addEventListener('change', function () {
         var muon = oCongKhai.checked;
         oCongKhai.disabled = true;
