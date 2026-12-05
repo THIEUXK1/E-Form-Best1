@@ -15,8 +15,16 @@ $env:Switch__GhiLichSu = "false"
 # và bỏ dải 10.0.63 để không ghi DOWN giả; 13 máy 10.0.63.x để máy chủ 60.52 theo dõi.
 $env:Server__GhiLichSu = "true"
 $env:Server__BoQuaDaiIp = "10.0.63."
+# Job thăm dò máy in gọi HttpClient liên tục, mỗi request 4 dòng Information -> 12/2026 watch_log.txt phình 15 GB,
+# ghi đĩa nhiều làm watch chậm. EF cũng in nguyên câu SQL của mọi job nền (~9 KB/giây). Chỉ giữ cảnh báo/lỗi trên máy dev.
+${env:Logging__LogLevel__System.Net.Http.HttpClient} = "Warning"
+${env:Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command} = "Warning"
 
 while ($true) {
-    & dotnet watch run --non-interactive --no-launch-profile --urls http://localhost:5274 *>> "C:\laragon\www\E-Form-Best1\watch_log.txt"
+    # IP LAN lấy lại mỗi vòng: máy dev đổi IP (DHCP, 12/2026 từ 10.0.17.60 sang 10.0.3.46) thì bind IP cũ làm app chết ngay khi khởi động.
+    $ipLan = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
+        Select-Object -First 1).IPv4Address.IPAddress
+    $urls = if ($ipLan) { "http://localhost:5274;http://${ipLan}:5274" } else { "http://localhost:5274" }
+    & dotnet watch run --non-interactive --no-launch-profile --urls $urls *>> "C:\laragon\www\E-Form-Best1\watch_log.txt"
     Start-Sleep -Seconds 3
 }

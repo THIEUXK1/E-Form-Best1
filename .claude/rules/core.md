@@ -46,6 +46,9 @@
 - EF async, `.Select` đúng cột, tránh N+1, dịch được sang SQL. Raw SQL chỉ `SqlParameter`.
 - `KkThietBi` xoá mềm → mọi truy vấn lọc `NgayXoa == null`.
 - Phân quyền ở server; chống IDOR với `id` từ URL.
+- `Program.cs` có `FallbackPolicy` bắt đăng nhập mọi endpoint (từ 17/11/2026). Endpoint công khai phải gắn `[AllowAnonymous]` + hỏi trước;
+  không gỡ FallbackPolicy. Quyền vai trò/bộ phận vẫn tự kiểm trong action (API JSON phải cùng mức quyền với trang gọi nó).
+- Action nhận `id` đơn (xuất file, bình luận, xác nhận…) gọi `DuocXemDonIt/Hr/Shd(Async)` · `DuocXemDonCVAsync`; nút ẩn trên view phải có điều kiện tương ứng ở server.
 - Code mới inject `ITFormContext` qua constructor (`new ITFormContext()` là nợ).
 - Không nuốt exception → `thanhCong=false` + thông báo; danh sách rỗng có trạng thái trống.
 - Comment tiếng Việt có dấu, nói tại sao. Ngày giờ `datetime` giờ VN, không `DateTimeOffset`.
@@ -54,6 +57,9 @@
 - Build: `dotnet build -v q -clp:ErrorsOnly --nologo`.
 - Dev: `dotnet watch run` trong `E-Form-Best/`, chạy NỀN qua `./watch-supervisor.ps1` (watch .NET 10 hay tự chết);
   log `watch_log.txt` / `watch_err.txt`. Không `dotnet run` trần.
+- "Chạy code và mở web" → MỘT lệnh: `powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\chay-web.ps1`
+  (dừng bản cũ + dọn VBCSCompiler, build, bật supervisor, chờ cổng 5274, mở trình duyệt). Không tự ghép tay từng bước.
+  App đang chạy và không có `.cs`/cấu hình mới hơn lúc khởi động → script chỉ mở trình duyệt (~3s); `-Moi` để ép chạy lại.
 - Thêm cột entity EF → bắt buộc restart (hot reload không ăn).
 
 ## 7. Task → đọc (`.claude/`)

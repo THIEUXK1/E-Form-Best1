@@ -11,6 +11,15 @@
       "PowerShell(dotnet restore *)",
       "PowerShell(dotnet publish *)",
       "PowerShell(./watch-supervisor.ps1*)",
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .\\tools\\chay-web.ps1*)",
+      "PowerShell(.\\tools\\chay-web.ps1*)",
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .\\tools\\deploy-2-server.ps1*)",
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .\\tools\\kiem-schema-prod.ps1*)",
+      "PowerShell(git add -- E-Form-Best*)",
+      "PowerShell(git diff --cached --stat*)",
+      "PowerShell(git commit *)",
+      "PowerShell(git push -q)",
+      "PowerShell(git status -sb*)",
       "Bash(git status*)",
       "Bash(git log*)",
       "Bash(git diff*)",
@@ -49,8 +58,6 @@
       "Read(./**/*.min.js)",
       "Read(./**/*.min.css)",
       "Read(./**/*.log)",
-      "Read(./watch_log.txt)",
-      "Read(./watch_err.txt)",
       "Read(./**/.env)"
     ]
   }
