@@ -1,0 +1,46 @@
+@* Hộp "Lịch sử sử dụng" Thiết kế sơ đồ + Tài liệu Office của mọi người — chỉ tài khoản quyền All
+   (server cũng chặn ở /ThietKeSoDo/LichSu). Nút mở hộp đặt trên đầu trang từng view, cùng điều kiện User.IsInRole("All").
+   Dữ liệu nạp AJAX bởi thiet-ke-so-do-lich-su.js. *@
+@if (User.IsInRole("All"))
+{
+    <div class="tksd-nen-hop" id="tksd-hop-lich-su" hidden>
+        <div class="tksd-hop tksd-hop-lich-su" role="dialog" aria-label="Lịch sử sử dụng">
+            <div class="tksd-hop-dau">
+                <span class="tksd-hop-tieu-de"><i class="fa fa-history"></i> Lịch sử sử dụng</span>
+                <span class="tksd-ls-tom-tat" id="tksd-ls-tom-tat"></span>
+                <button type="button" class="tksd-hop-dong" id="tksd-ls-nut-dong" title="Đóng"><i class="fa fa-times"></i></button>
+            </div>
+            <form class="tksd-ls-loc" id="tksd-ls-loc">
+                <label>Từ <input type="date" name="tu"></label>
+                <label>Đến <input type="date" name="den"></label>
+                <select name="loai" title="Loại">
+                    <option value="">Mọi loại</option>
+                    <option value="so-do">Sơ đồ / Visio</option>
+                    <option value="office">Word / Excel / PowerPoint</option>
+                </select>
+                <select name="hanhDong" title="Hành động">
+                    <option value="">Mọi hành động</option>
+                    <option value="MO">Mở</option>
+                    <option value="TAO">Tạo</option>
+                    <option value="TAI_LEN">Tải lên</option>
+                    <option value="NHAP_VISIO">Mở từ Visio</option>
+                    <option value="LUU">Lưu</option>
+                    <option value="DOI_TEN">Đổi tên</option>
+                    <option value="CHIA_SE">Chia sẻ</option>
+                    <option value="XOA">Xoá</option>
+                </select>
+                <input type="search" name="q" placeholder="Người thao tác / tên tài liệu" maxlength="100">
+                <button type="submit" class="tksd-nut-nhat tksd-ls-nut-loc"><i class="fa fa-search"></i> Lọc</button>
+            </form>
+            <div class="tksd-hop-than tksd-ls-than">
+                <div class="tksd-trang-thai-ds" id="tksd-ls-trang-thai">Đang tải...</div>
+                <table class="tksd-ls-bang" id="tksd-ls-bang" hidden>
+                    <thead>
+                        <tr><th>Thời gian</th><th>Người thao tác</th><th>Hành động</th><th>Tài liệu</th><th>Chủ sở hữu</th><th>Ghi chú</th></tr>
+                    </thead>
+                    <tbody id="tksd-ls-dong"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}

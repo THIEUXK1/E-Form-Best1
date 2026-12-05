@@ -77,6 +77,24 @@ namespace E_Form_Best.Areas.ITForm.Controllers
                 IdTaiLieu = id, ThoiGian = DateTime.Now, NguoiThaoTac = nguoi ?? TenToi(), HanhDong = hanhDong, GhiChu = Gon(ghiChu, 500)
             });
 
+        /// <summary>
+        /// Ghi "MO" vào lịch sử cho trang lịch sử sử dụng (quyền All); cùng người cùng tài liệu trong 30 phút chỉ ghi 1 lần
+        /// để F5 / mở lại liên tục không làm đầy bảng. Lỗi ghi log không được chặn việc mở tài liệu.
+        /// </summary>
+        private async Task GhiMoAsync(int id)
+        {
+            try
+            {
+                var ten = TenToi();
+                var moc = DateTime.Now.AddMinutes(-30);
+                if (await _context.ItTaiLieuOfficeLichSus.AnyAsync(x => x.IdTaiLieu == id && x.HanhDong == ItTaiLieuOfficeLichSu.Mo
+                        && x.NguoiThaoTac == ten && x.ThoiGian > moc)) return;
+                GhiLichSu(id, ItTaiLieuOfficeLichSu.Mo, null);
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex) { _logger.LogWarning(ex, "Không ghi được lịch sử mở tài liệu {Id}", id); }
+        }
+
         private static JsonResult Loi(string thongBao) => new(new { thanhCong = false, thongBao });
 
         /// <summary>
@@ -122,6 +140,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
                 .FirstOrDefaultAsync();
             if (tl == null) return NotFound();
             if (!DuocXem(tl)) return Forbid();
+            await GhiMoAsync(tl.IdTaiLieu);
             ViewBag.IdTaiLieu = tl.IdTaiLieu;
             ViewBag.Ten = tl.Ten;
             ViewBag.Loai = tl.Loai;

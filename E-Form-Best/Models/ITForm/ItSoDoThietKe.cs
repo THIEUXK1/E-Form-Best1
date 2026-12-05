@@ -85,6 +85,8 @@ public partial class ItSoDoThietKeLichSu
     public const string ChiaSe = "CHIA_SE";
     public const string Xoa = "XOA";
     public const string NhapVisio = "NHAP_VISIO";
+    /// <summary>Mở xem/sửa (ghi tối đa 1 lần / người / 30 phút) — cho lịch sử sử dụng.</summary>
+    public const string Mo = "MO";
 
     [Key]
     [Column("id_lich_su")]

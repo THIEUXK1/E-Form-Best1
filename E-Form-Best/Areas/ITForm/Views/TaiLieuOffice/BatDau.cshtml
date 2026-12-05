@@ -11,7 +11,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@ViewBag.TenLoai - Thiết kế sơ đồ</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612052200">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612052300">
 </head>
 <body class="tksd-ve-body tksd-cd-@cheDo">
     @Html.AntiForgeryToken()
@@ -25,6 +25,10 @@
         </div>
         @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoCheDo.cshtml", cheDo)
         <div class="tksd-dau-phai">
+            @if (User.IsInRole("All"))
+            {
+                <button type="button" class="tksd-nut-nhat" id="tksd-nut-lich-su" title="Lịch sử sử dụng của mọi người (chỉ quyền All)"><i class="fa fa-history"></i> Lịch sử</button>
+            }
             <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
             <a href="/" class="tksd-nut-nha" title="Về trang chủ E-Form"><i class="fa fa-home"></i></a>
         </div>
@@ -35,7 +39,9 @@
     </div>
 
     @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopMo.cshtml", laQuanTri)
+    @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopLichSu.cshtml")
 
     <script src="~/js/thiet-ke-so-do.js?v=8"></script>
+    <script src="~/js/thiet-ke-so-do-lich-su.js?v=1"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@ViewBag.Ten - @ViewBag.TenLoai</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612052200">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612052300">
 </head>
 <body class="tksd-ve-body tksd-cd-@loai tlo-soan">
     @Html.AntiForgeryToken()
@@ -37,6 +37,10 @@
         </div>
         @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoCheDo.cshtml", ViewBag.CheDo as string ?? "")
         <div class="tksd-dau-phai">
+            @if (User.IsInRole("All"))
+            {
+                <button type="button" class="tksd-nut-nhat" id="tksd-nut-lich-su" title="Lịch sử sử dụng của mọi người (chỉ quyền All)"><i class="fa fa-history"></i> Lịch sử</button>
+            }
             <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
             <a href="/TaiLieuOffice?loai=@loai" class="tksd-nut-nhat" title="Tạo / tải lên @ViewBag.TenLoai khác"><i class="fa fa-file-o"></i> Mới</a>
             <button type="button" class="tksd-nut-chia-se" id="tksd-nut-chia-se"><i class="fa fa-user-plus"></i> Chia sẻ</button>
@@ -65,6 +69,7 @@
     </div>
 
     @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopMo.cshtml", laQuanTri)
+    @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopLichSu.cshtml")
 
     @if (!string.IsNullOrEmpty(docUrl))
     {
@@ -72,6 +77,7 @@
         <script src="@docUrl/web-apps/apps/api/documents/api.js"></script>
     }
     <script src="~/js/thiet-ke-so-do.js?v=8"></script>
+    <script src="~/js/thiet-ke-so-do-lich-su.js?v=1"></script>
     <script src="~/js/tai-lieu-office.js?v=1"></script>
 </body>
 </html>

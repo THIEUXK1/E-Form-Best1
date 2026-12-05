@@ -321,3 +321,39 @@ body.tksd-ve-body { top: 0 !important; }
 .tksd-cad-tha.dang-keo { border-color: var(--tksd-mau); background: var(--tksd-mau-nhat); }
 .tksd-cad-loi { max-width: 640px; padding: 10px 14px; background: #fce8e6; color: #a50e0e; border-radius: 8px; }
 .tksd-cad-loi[hidden] { display: none; }
+
+/* ===== Hộp "Lịch sử sử dụng" (chỉ quyền All) ===== */
+.tksd-hop-lich-su { width: min(1200px, 95vw); }
+.tksd-hop-lich-su .tksd-hop-tieu-de i { color: var(--tksd-mau); margin-right: 4px; }
+.tksd-ls-tom-tat { color: #5f6368; font-size: 12px; }
+.tksd-ls-loc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid #e8eaed; }
+.tksd-ls-loc label { display: inline-flex; align-items: center; gap: 6px; color: #5f6368; }
+.tksd-ls-loc input, .tksd-ls-loc select {
+    height: 30px; padding: 0 8px; font: inherit; color: #3c4043; background: #fff;
+    border: 1px solid #dadce0; border-radius: 4px;
+}
+.tksd-ls-loc input[type=search] { flex: 1 1 200px; min-width: 160px; }
+.tksd-ls-loc .tksd-ls-nut-loc { border-color: #dadce0; }
+.tksd-ls-than { overflow: auto; padding: 0; }
+.tksd-ls-bang { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tksd-ls-bang th {
+    position: sticky; top: 0; z-index: 1; padding: 8px 10px; text-align: left; font-weight: 600; color: #5f6368;
+    background: #f8f9fa; border-bottom: 1px solid #e8eaed; white-space: nowrap;
+}
+.tksd-ls-bang td { padding: 7px 10px; border-bottom: 1px solid #f1f3f4; vertical-align: top; }
+.tksd-ls-bang tr:hover td { background: #f8f9fa; }
+.tksd-ls-tg { white-space: nowrap; color: #5f6368; }
+.tksd-ls-ten a { color: #1a73e8; text-decoration: none; }
+.tksd-ls-ten a:hover { text-decoration: underline; }
+.tksd-ls-ghi-chu { color: #5f6368; max-width: 360px; word-break: break-word; }
+.tksd-ls-da-xoa { margin-left: 6px; color: #d93025; }
+.tksd-ls-loai { display: inline-block; margin-right: 6px; padding: 0 6px; font-size: 11px; line-height: 18px; border-radius: 9px; background: #e8f0fe; color: #1a73e8; }
+.tksd-ls-loai-visio { background: #e6eaf5; color: #3955a3; }
+.tksd-ls-loai-docx { background: #e5ecf6; color: #2b579a; }
+.tksd-ls-loai-xlsx { background: #e3f1e8; color: #217346; }
+.tksd-ls-loai-pptx { background: #f8e7e2; color: #b7472a; }
+.tksd-ls-hd { display: inline-block; padding: 0 8px; font-size: 12px; line-height: 20px; border-radius: 10px; background: #f1f3f4; color: #3c4043; white-space: nowrap; }
+.tksd-ls-hd-mo { background: #e8f0fe; color: #1967d2; }
+.tksd-ls-hd-tao, .tksd-ls-hd-tai_len, .tksd-ls-hd-nhap_visio { background: #e6f4ea; color: #137333; }
+.tksd-ls-hd-luu { background: #fef7e0; color: #b06000; }
+.tksd-ls-hd-xoa { background: #fce8e6; color: #c5221f; }

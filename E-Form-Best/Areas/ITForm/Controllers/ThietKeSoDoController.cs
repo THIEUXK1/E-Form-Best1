@@ -21,6 +21,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
     {
         private readonly ITFormContext _context;
         private readonly IConfiguration _config;
+        private readonly ILogger<ThietKeSoDoController> _logger;
 
         // XML draw.io có ảnh nhúng có thể to; chặn ở mức đủ rộng nhưng không để 1 lần lưu làm đầy DB.
         private const int NoiDungToiDa = 20 * 1024 * 1024;
@@ -32,10 +33,11 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         // XML + ảnh gửi dạng base64 (xem GiaiMaNoiDung) nên tính theo cỡ sau mã hoá (×4/3)
         private const int GuiToiDa = (NoiDungToiDa + AnhToiDa) / 3 * 4 + 2 * Base64VsdxToiDa + 1024 * 1024;
 
-        public ThietKeSoDoController(ITFormContext context, IConfiguration config)
+        public ThietKeSoDoController(ITFormContext context, IConfiguration config, ILogger<ThietKeSoDoController> logger)
         {
             _context = context;
             _config = config;
+            _logger = logger;
         }
 
         private int IdToi() => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
@@ -57,6 +59,24 @@ namespace E_Form_Best.Areas.ITForm.Controllers
             {
                 IdSoDo = idSoDo, ThoiGian = DateTime.Now, NguoiThaoTac = TenToi(), HanhDong = hanhDong, GhiChu = Gon(ghiChu, 500)
             });
+
+        /// <summary>
+        /// Ghi "MO" cho trang lịch sử sử dụng (quyền All); cùng người cùng sơ đồ trong 30 phút chỉ ghi 1 lần
+        /// để F5 / mở lại liên tục không làm đầy bảng. Lỗi ghi log không được chặn việc mở sơ đồ.
+        /// </summary>
+        private async Task GhiMoAsync(int idSoDo)
+        {
+            try
+            {
+                var ten = TenToi();
+                var moc = DateTime.Now.AddMinutes(-30);
+                if (await _context.ItSoDoThietKeLichSus.AnyAsync(x => x.IdSoDo == idSoDo && x.HanhDong == ItSoDoThietKeLichSu.Mo
+                        && x.NguoiThaoTac == ten && x.ThoiGian > moc)) return;
+                GhiLichSu(idSoDo, ItSoDoThietKeLichSu.Mo, null);
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex) { _logger.LogWarning(ex, "Không ghi được lịch sử mở sơ đồ {Id}", idSoDo); }
+        }
 
         /// <summary>Sơ đồ còn sống (chưa xoá mềm) theo id; null nếu không có.</summary>
         private Task<ItSoDoThietKe?> TimAsync(int id) =>
@@ -182,6 +202,95 @@ namespace E_Form_Best.Areas.ITForm.Controllers
             return View();
         }
 
+        /// <summary>
+        /// Lịch sử sử dụng Thiết kế sơ đồ + Tài liệu Office của MỌI người — chỉ tài khoản quyền All.
+        /// Gộp 2 bảng lịch sử (IT_SoDoThietKeLichSu, IT_TaiLieuOfficeLichSu), lọc theo khoảng ngày (mặc định 30 ngày),
+        /// loại, hành động, từ khoá (người thao tác / tên tài liệu); tối đa 1000 dòng mới nhất.
+        /// </summary>
+        [HttpGet("/ThietKeSoDo/LichSu")]
+        public async Task<IActionResult> LichSu(DateTime? tu, DateTime? den, string? loai, string? hanhDong, string? q)
+        {
+            if (!User.IsInRole("All")) return Json(new { thanhCong = false, thongBao = "Chỉ tài khoản quyền All xem được lịch sử sử dụng." });
+            try
+            {
+                const int toiDa = 1000;
+                var tuNgay = (tu ?? DateTime.Today.AddDays(-30)).Date;
+                var denNgay = (den ?? DateTime.Today).Date.AddDays(1); // hết ngày "đến"
+                q = q?.Trim();
+                hanhDong = string.IsNullOrWhiteSpace(hanhDong) ? null : hanhDong;
+
+                var dsSoDo = new List<DongLichSu>();
+                if (loai is null or "" or "so-do")
+                {
+                    var qs = from ls in _context.ItSoDoThietKeLichSus
+                             join sd in _context.ItSoDoThietKes on ls.IdSoDo equals sd.IdSoDo
+                             where ls.ThoiGian >= tuNgay && ls.ThoiGian < denNgay
+                             select new { ls, sd.Ten, sd.TenFileGoc, sd.NgayXoa, sd.NguoiTao };
+                    if (hanhDong != null) qs = qs.Where(x => x.ls.HanhDong == hanhDong);
+                    if (!string.IsNullOrEmpty(q)) qs = qs.Where(x => x.ls.NguoiThaoTac!.Contains(q) || x.Ten.Contains(q));
+                    dsSoDo = await qs.OrderByDescending(x => x.ls.ThoiGian).Take(toiDa)
+                        .Select(x => new DongLichSu
+                        {
+                            ThoiGian = x.ls.ThoiGian, Nguoi = x.ls.NguoiThaoTac, HanhDong = x.ls.HanhDong, GhiChu = x.ls.GhiChu,
+                            Id = x.ls.IdSoDo, Ten = x.Ten, Loai = x.TenFileGoc != null ? "visio" : "so-do",
+                            ChuSoHuu = x.NguoiTao, DaXoa = x.NgayXoa != null
+                        }).ToListAsync();
+                }
+
+                var dsOffice = new List<DongLichSu>();
+                if (loai is null or "" or "office")
+                {
+                    var qo = from ls in _context.ItTaiLieuOfficeLichSus
+                             join tl in _context.ItTaiLieuOffices on ls.IdTaiLieu equals tl.IdTaiLieu
+                             where ls.ThoiGian >= tuNgay && ls.ThoiGian < denNgay
+                             select new { ls, tl.Ten, tl.Loai, tl.NgayXoa, tl.NguoiTao };
+                    if (hanhDong != null) qo = qo.Where(x => x.ls.HanhDong == hanhDong);
+                    if (!string.IsNullOrEmpty(q)) qo = qo.Where(x => x.ls.NguoiThaoTac!.Contains(q) || x.Ten.Contains(q));
+                    dsOffice = await qo.OrderByDescending(x => x.ls.ThoiGian).Take(toiDa)
+                        .Select(x => new DongLichSu
+                        {
+                            ThoiGian = x.ls.ThoiGian, Nguoi = x.ls.NguoiThaoTac, HanhDong = x.ls.HanhDong, GhiChu = x.ls.GhiChu,
+                            Id = x.ls.IdTaiLieu, Ten = x.Ten, Loai = x.Loai, ChuSoHuu = x.NguoiTao, DaXoa = x.NgayXoa != null, LaOffice = true
+                        }).ToListAsync();
+                }
+
+                var ds = dsSoDo.Concat(dsOffice).OrderByDescending(x => x.ThoiGian).Take(toiDa).ToList();
+                return Json(new
+                {
+                    thanhCong = true,
+                    duLieu = new
+                    {
+                        tu = tuNgay.ToString("yyyy-MM-dd"),
+                        den = denNgay.AddDays(-1).ToString("yyyy-MM-dd"),
+                        biCat = dsSoDo.Count + dsOffice.Count > toiDa, // còn dòng cũ hơn: thu hẹp khoảng ngày để xem
+                        soNguoi = ds.Select(x => x.Nguoi).Distinct().Count(),
+                        dong = ds.Select(x => new
+                        {
+                            thoiGian = x.ThoiGian.ToString("dd/MM/yyyy HH:mm"), nguoi = x.Nguoi, hanhDong = x.HanhDong, ghiChu = x.GhiChu,
+                            ten = x.Ten, loai = x.Loai, chuSoHuu = x.ChuSoHuu, daXoa = x.DaXoa,
+                            // Link mở lại (tài liệu đã xoá thì không có link)
+                            url = x.DaXoa ? null : (x.LaOffice ? "/TaiLieuOffice/" + x.Id : "/ThietKeSoDo/" + x.Id)
+                        })
+                    }
+                });
+            }
+            catch (Exception ex) { return Json(new { thanhCong = false, thongBao = ex.Message }); }
+        }
+
+        private sealed class DongLichSu
+        {
+            public DateTime ThoiGian { get; set; }
+            public string? Nguoi { get; set; }
+            public string HanhDong { get; set; } = "";
+            public string? GhiChu { get; set; }
+            public int Id { get; set; }
+            public string Ten { get; set; } = "";
+            public string Loai { get; set; } = "";
+            public string? ChuSoHuu { get; set; }
+            public bool DaXoa { get; set; }
+            public bool LaOffice { get; set; }
+        }
+
         /// <summary>phamVi: "cua-toi" (mặc định) / "cong-khai" (của người khác đã công khai) / "tat-ca" (chỉ quản trị).</summary>
         [HttpGet("/ThietKeSoDo/DanhSach")]
         public async Task<IActionResult> DanhSach(string? phamVi)
@@ -229,6 +338,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
                 .FirstOrDefaultAsync();
             if (sd == null) return NotFound();
             if (!DuocXem(sd)) return Forbid();
+            await GhiMoAsync(sd.IdSoDo);
             ViewBag.IdSoDo = sd.IdSoDo;
             ViewBag.Ten = sd.Ten;
             ViewBag.DuocSua = DuocSua(sd);

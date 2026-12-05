@@ -78,6 +78,8 @@ public partial class ItTaiLieuOfficeLichSu
     public const string DoiTen = "DOI_TEN";
     public const string ChiaSe = "CHIA_SE";
     public const string Xoa = "XOA";
+    /// <summary>Mở xem/sửa (ghi tối đa 1 lần / người / 30 phút) — cho lịch sử sử dụng.</summary>
+    public const string Mo = "MO";
 
     [Key]
     [Column("id_lich_su")]

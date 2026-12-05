@@ -12,7 +12,7 @@
     <title>AutoCAD - Thiết kế sơ đồ</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23c4161c'/%3E%3Cpath d='M6 18L12 5l6 13M8.6 13h6.8' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612052200">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612052300">
     <script src="~/js/google-translate-init.js?v=2"></script>
     <script async src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </head>
@@ -42,6 +42,10 @@
                 </div>
                 <div id="google_translate_element" hidden></div>
             </div>
+            @if (User.IsInRole("All"))
+            {
+                <button type="button" class="tksd-nut-nhat" id="tksd-nut-lich-su" title="Lịch sử sử dụng của mọi người (chỉ quyền All)"><i class="fa fa-history"></i> Lịch sử</button>
+            }
             <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
             <button type="button" class="tksd-nut-chia-se" id="tksd-nut-chon-cad"><i class="fa fa-upload"></i> Mở file CAD</button>
             <a href="/" class="tksd-nut-nha" title="Về trang chủ E-Form"><i class="fa fa-home"></i></a>
@@ -78,9 +82,11 @@
 
     @* Hộp Mở: sơ đồ + tài liệu Office, kèm thanh Tạo mới (dùng chung với trang vẽ) *@
     @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopMo.cshtml", laQuanTri)
+    @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoHopLichSu.cshtml")
 
     <script src="~/js/form-layout-chung.js?v=3"></script>
     <script src="~/js/thiet-ke-so-do.js?v=8"></script>
+    <script src="~/js/thiet-ke-so-do-lich-su.js?v=1"></script>
     <script src="~/js/thiet-ke-so-do-autocad.js?v=1" data-goc="/cad-viewer/"></script>
 </body>
 </html>
