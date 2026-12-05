@@ -265,8 +265,28 @@
     function layEditorUi() {
         try {
             var w = khung.contentWindow;
-            if (w && w.Draw && typeof w.Draw.loadPlugin === 'function') w.Draw.loadPlugin(function (ui) { editorUi = ui; });
+            if (w && w.Draw && typeof w.Draw.loadPlugin === 'function') w.Draw.loadPlugin(function (ui) { editorUi = ui; anMenuHoTro(); });
         } catch (e) { editorUi = null; } // không lấy được: vẫn vẽ/lưu .drawio, chỉ mất phần Visio
+    }
+
+    // Bỏ menu "Hỗ trợ" (Help) của draw.io: toàn link ra trang draw.io/Internet, người dùng nội bộ không cần.
+    // Tìm theo tên menu đã dịch (mxResources) nên đúng cả vi/en/zh; draw.io có thể vẽ lại hàng menu
+    // (đổi chế độ xem...) → theo dõi bằng MutationObserver để ẩn lại.
+    function anMenuHoTro() {
+        try {
+            var w = khung.contentWindow, d = khung.contentDocument;
+            var ten = w.mxResources && w.mxResources.get('help');
+            if (!ten || !d) return;
+            var an = function () {
+                d.querySelectorAll('.geMenubar > a.geItem').forEach(function (a) {
+                    if (a.textContent.trim() === ten) a.style.display = 'none';
+                });
+            };
+            an();
+            // Chỉ theo dõi khung menu (không theo dõi cả body: mỗi thao tác vẽ đổi SVG sẽ gọi an() liên tục)
+            var khungMenu = d.querySelector('.geMenubarContainer');
+            if (khungMenu) new w.MutationObserver(an).observe(khungMenu, { childList: true, subtree: true });
+        } catch (e) { /* không ẩn được: menu vẫn hiện, không ảnh hưởng vẽ/lưu */ }
     }
 
     // ---- Mở file Visio: chuyển .vsdx thành sơ đồ MỚI chưa lưu, giữ file gốc tới lần lưu đầu ----

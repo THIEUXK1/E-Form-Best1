@@ -7,10 +7,13 @@
     0. Đối chiếu bảng/cột entity với DB prod (tools\kiem-schema-prod.ps1, chỉ SELECT) — thiếu thì DỪNG (bỏ qua: -BoQuaSchema).
     1. Đọc commit đang chạy trên máy chủ (_deploy_info.txt trong thư mục site).
     2. Kiểm ?v= của JS/CSS đã sửa kể từ commit đó; view nào còn ?v cũ thì tự nâng (tắt bằng -KhongTuNangV).
-    3. dotnet publish ra thư mục mới trong %TEMP%\efb-deploy (không xoá thư mục cũ — máy dev chặn xoá đệ quy).
-    4. Đẩy lên staging của các máy SONG SONG (site vẫn chạy bình thường).
-    5. Lần lượt từng máy: app_offline -> robocopy (KHÔNG /MIR, giữ .env/FileIT/FileHR/HuongDanIT) -> gỡ app_offline
-       -> gọi thử /QLKiemKe/GetKkViTriDiaLys phải ra success:true. Máy đầu lỗi thì DỪNG, không đụng máy sau.
+    3. dotnet publish ra thư mục mới trong %TEMP%\efb-deploy (không xoá thư mục cũ — máy dev chặn xoá đệ quy),
+       tính MD5 từng file (manifest).
+    4. Đẩy lên staging của các máy SONG SONG (site vẫn chạy bình thường): CHỈ file khác manifest đang chạy trên máy
+       đó (_deploy_manifest.txt trong site), gói 1 file tar → 1 lần scp. Máy chưa có manifest / -DayDu → gửi đủ.
+    5. Lần lượt từng máy: robocopy staging (chỉ file đổi) vào site (KHÔNG /MIR, giữ .env/FileIT/FileHR/HuongDanIT).
+       Có file ngoài wwwroot (DLL, appsettings, web.config…) → app_offline + chờ IIS nhả DLL; chỉ đổi wwwroot → chép thẳng,
+       KHÔNG gián đoạn. Gọi thử /health/ready + trang chủ. Máy đầu lỗi thì DỪNG, không đụng máy sau.
     6. Dọn staging + script tạm trên máy chủ, in bảng kết quả.
   Không tự commit/push — làm riêng sau khi kiểm.
 
@@ -18,6 +21,7 @@
   .\tools\deploy-2-server.ps1                 # cả 2 máy
   .\tools\deploy-2-server.ps1 -May 52         # chỉ 1 máy
   .\tools\deploy-2-server.ps1 -ChiStaging     # chạy thử: build + đẩy staging, không thay site đang chạy
+  .\tools\deploy-2-server.ps1 -DayDu          # gửi lại TOÀN BỘ file (nghi site lệch manifest, vd ai đó sửa tay trên máy chủ)
 #>
 param(
     [ValidateSet('39', '52')][string[]]$May = @('39', '52'),
@@ -25,7 +29,8 @@ param(
     [switch]$KhongTuNangV,
     [string]$SoVoi,      # so ?v với commit này thay vì commit đang chạy trên máy chủ (tên khác $coso: PowerShell không phân biệt hoa thường)
     [switch]$ChiKiemV,   # chỉ chạy bước kiểm ?v= rồi dừng
-    [switch]$BoQuaSchema # không đối chiếu entity với DB prod (chỉ dùng khi DB tạm không kết nối được và chắc chắn không có cột mới)
+    [switch]$BoQuaSchema, # không đối chiếu entity với DB prod (chỉ dùng khi DB tạm không kết nối được và chắc chắn không có cột mới)
+    [switch]$DayDu        # bỏ qua manifest trên máy chủ, gửi toàn bộ bản publish
 )
 
 # Lệnh ngoài (ssh/scp/git/dotnet) ghi stderr là chuyện thường: không để PowerShell 5.1 coi là lỗi dừng script
@@ -60,19 +65,29 @@ foreach ($m in $May) { if (-not (Test-Path $DsMay[$m].Key)) { Dung "Thiếu SSH 
 
 # ---------------- Script chạy trên máy chủ (sinh lại mỗi lần, không cần giữ file ở đâu) ----------------
 $tam = Join-Path $env:TEMP ('efb-deploy\run-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-New-Item -ItemType Directory -Force $tam | Out-Null
+# Script/file gửi lên máy chủ để riêng thư mục con: $tam còn chứa tar + danh sách riêng từng máy
+$tamMc = Join-Path $tam 'mc'
+New-Item -ItemType Directory -Force $tamMc | Out-Null
 $utf8Bom = New-Object Text.UTF8Encoding $true
 
 $scriptMayChu = @{
+    # Staging chỉ chứa file ĐỔI (giải nén từ tar nếu có); không có tar = không file nào đổi
     '_efb_prep.ps1'  = @'
-Remove-Item 'C:\inetpub\Web\_efb_staging' -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory 'C:\inetpub\Web\_efb_staging' -Force | Out-Null
+$s = 'C:\inetpub\Web\_efb_staging'
+$tar = 'C:\inetpub\Web\_efb_goi.tar'
+Remove-Item $s -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory $s -Force | Out-Null
+if (Test-Path $tar) {
+  tar -xf $tar -C $s
+  if ($LASTEXITCODE -ne 0) { Write-Output 'ERR=TAR'; exit 1 }
+}
 Write-Output 'READY'
 '@
     '_efb_check.ps1' = @'
 $s = 'C:\inetpub\Web\_efb_staging'
-Write-Output ('STG_DLL=' + (Get-Item (Join-Path $s 'E-Form-Best.dll')).Length)
-Write-Output ('STG_FILES=' + (Get-ChildItem $s -Recurse -File).Count)
+$d = Join-Path $s 'E-Form-Best.dll'
+Write-Output ('STG_DLL=' + $(if (Test-Path $d) { (Get-Item $d).Length } else { 0 }))
+Write-Output ('STG_FILES=' + @(Get-ChildItem $s -Recurse -File).Count)
 '@
     '_efb_info.ps1'  = @'
 param([string]$site)
@@ -80,22 +95,34 @@ $f = Join-Path $site '_deploy_info.txt'
 if (Test-Path $f) { Write-Output ('INFO=' + [IO.File]::ReadAllText($f).Trim()) } else { Write-Output 'INFO=' }
 '@
     '_efb_deploy.ps1' = @'
-param([string]$site, [string]$info)
+param([string]$site, [string]$info, [int]$tat = 1)
 $ErrorActionPreference = 'Continue'
 $staging = 'C:\inetpub\Web\_efb_staging'
 $offline = 'C:\inetpub\Web\_efb_offline.htm'
+$manifest = 'C:\inetpub\Web\_efb_manifest.txt'
 if (-not (Test-Path $site))    { Write-Output 'ERR=NO_SITE'; exit 1 }
-if (-not (Test-Path (Join-Path $staging 'E-Form-Best.dll'))) { Write-Output 'ERR=NO_STAGING'; exit 1 }
+if (-not (Test-Path $staging)) { Write-Output 'ERR=NO_STAGING'; exit 1 }
 if (-not (Test-Path $offline)) { Write-Output 'ERR=NO_OFFLINE'; exit 1 }
+if (-not (Test-Path $manifest)) { Write-Output 'ERR=NO_MANIFEST'; exit 1 }
 $envF = Join-Path $site '.env'
 $envTruoc = ''; if (Test-Path $envF) { $envTruoc = (Get-FileHash $envF -Algorithm SHA256).Hash }
 $t0 = Get-Date
-Copy-Item $offline (Join-Path $site 'app_offline.htm') -Force
-# Chờ IIS tắt app (giải phóng DLL) trước khi chép đè
-Start-Sleep -Seconds 7
+if ($tat -eq 1) {
+  Copy-Item $offline (Join-Path $site 'app_offline.htm') -Force
+  # Chờ IIS tắt app: thử mở DLL độc quyền tới khi được (tối đa 15 giây) thay vì ngủ cố định
+  $dll = Join-Path $site 'E-Form-Best.dll'
+  Start-Sleep -Milliseconds 800
+  for ($i = 0; $i -lt 30; $i++) {
+    try { $fs = [IO.File]::Open($dll, 'Open', 'ReadWrite', 'None'); $fs.Close(); break } catch { Start-Sleep -Milliseconds 500 }
+  }
+}
 robocopy $staging $site /E /XF appsettings.Development.json app_offline.htm .env .env.example /XD FileIT FileHR HuongDanIT /NFL /NDL /NJH /NP /R:2 /W:2 > C:\inetpub\Web\_efb_rc.txt
 $rc = $LASTEXITCODE
-if ($rc -lt 8) { [IO.File]::WriteAllText((Join-Path $site '_deploy_info.txt'), $info) }
+if ($rc -lt 8) {
+  [IO.File]::WriteAllText((Join-Path $site '_deploy_info.txt'), $info)
+  # Manifest = MD5 từng file của bản vừa chạy; lần deploy sau chỉ gửi file khác manifest này
+  Copy-Item $manifest (Join-Path $site '_deploy_manifest.txt') -Force
+}
 Remove-Item (Join-Path $site 'app_offline.htm') -Force -ErrorAction SilentlyContinue
 $t1 = Get-Date
 $envSau = ''; if (Test-Path $envF) { $envSau = (Get-FileHash $envF -Algorithm SHA256).Hash }
@@ -110,15 +137,15 @@ if ($dong) { $so = ($dong -split '\s+') | Where-Object { $_ -match '^\d+$' }; Wr
     '_efb_clean.ps1' = @'
 foreach ($p in @('C:\inetpub\Web\_efb_staging','C:\inetpub\Web\_efb_offline.htm','C:\inetpub\Web\_efb_rc.txt',
                  'C:\inetpub\Web\_efb_prep.ps1','C:\inetpub\Web\_efb_check.ps1','C:\inetpub\Web\_efb_info.ps1',
-                 'C:\inetpub\Web\_efb_deploy.ps1')) {
+                 'C:\inetpub\Web\_efb_deploy.ps1','C:\inetpub\Web\_efb_goi.tar','C:\inetpub\Web\_efb_manifest.txt')) {
   Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Output 'CLEANED'
 '@
 }
-foreach ($k in $scriptMayChu.Keys) { [IO.File]::WriteAllText((Join-Path $tam $k), $scriptMayChu[$k], $utf8Bom) }
+foreach ($k in $scriptMayChu.Keys) { [IO.File]::WriteAllText((Join-Path $tamMc $k), $scriptMayChu[$k], $utf8Bom) }
 # Trang bảo trì: chỉ dùng ký tự ASCII + thực thể HTML để không lệ thuộc bảng mã
-[IO.File]::WriteAllText((Join-Path $tam '_efb_offline.htm'), @'
+[IO.File]::WriteAllText((Join-Path $tamMc '_efb_offline.htm'), @'
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="5"><title>E-Form &#273;ang c&#7853;p nh&#7853;t</title>
@@ -140,7 +167,7 @@ if (-not $BoQuaSchema) {
 # ---------------- 1. Commit đang chạy trên máy chủ ----------------
 Buoc 'Đọc phiên bản đang chạy trên máy chủ'
 $mayDau = $DsMay[$May[0]]
-& scp.exe -i $mayDau.Key @SshOpt (Join-Path $tam '_efb_info.ps1') "$User@$($mayDau.Ip):$ThuMucMayChu/_efb_info.ps1"
+& scp.exe -i $mayDau.Key @SshOpt (Join-Path $tamMc '_efb_info.ps1') "$User@$($mayDau.Ip):$ThuMucMayChu/_efb_info.ps1"
 $info = GiaTri (ChayScript $mayDau '_efb_info.ps1' "-site $($mayDau.Site)") 'INFO'
 Push-Location $goc
 $head = (git rev-parse --short HEAD).Trim()
@@ -199,31 +226,82 @@ $pub = Join-Path $env:TEMP ('efb-deploy\pub-' + (Get-Date -Format 'yyyyMMdd-HHmm
 if ($LASTEXITCODE -ne 0) { Dung 'Build lỗi, không deploy.' }
 if (Test-Path (Join-Path $pub '.env')) { Dung 'Bản publish có .env — kiểm lại csproj, không đẩy secret lên.' }
 $dllMay = (Get-Item (Join-Path $pub 'E-Form-Best.dll')).Length
-$soFile = (Get-ChildItem $pub -Recurse -File).Count
+# Manifest "đường dẫn tương đối|MD5" của bản build: so với manifest đang chạy trên từng máy để chỉ gửi file đổi
+$md5 = [Security.Cryptography.MD5]::Create()
+# Bỏ đúng những gì robocopy /XF /XD bỏ (không bao giờ lên site), vd wwwroot\HuongDanIT có PDF tên tiếng Việt
+$dongMf = foreach ($f in Get-ChildItem $pub -Recurse -File) {
+    $rel = $f.FullName.Substring($pub.Length + 1)
+    if ($rel -match '(^|\\)(FileIT|FileHR|HuongDanIT)\\' -or $f.Name -in @('appsettings.Development.json', 'app_offline.htm', '.env', '.env.example')) { continue }
+    $rel + '|' + [BitConverter]::ToString($md5.ComputeHash([IO.File]::ReadAllBytes($f.FullName))).Replace('-', '')
+}
+$soFile = @($dongMf).Count
+[IO.File]::WriteAllLines((Join-Path $tamMc '_efb_manifest.txt'), [string[]]$dongMf, (New-Object Text.UTF8Encoding $false))
 Write-Host "  DLL $dllMay byte, $soFile file"
 
 # ---------------- 4. Đẩy staging song song ----------------
-Buoc "Đẩy lên staging: $($May -join ', ') (song song, site vẫn chạy)"
+Buoc "Đẩy lên staging: $($May -join ', ') (song song, chỉ file đổi, site vẫn chạy)"
+# Tính sẵn thành biến: viết "[bool]$DayDu" thẳng trong -ArgumentList bị hiểu là chuỗi "[bool]False" (luôn đúng)
+$guiDayDu = $DayDu.IsPresent
 $jobs = foreach ($m in $May) {
     $cfg = $DsMay[$m]
-    Start-Job -Name "efb-$m" -ArgumentList $cfg, $User, $ThuMucMayChu, $tam, $pub, $SshOpt -ScriptBlock {
-        param($cfg, $User, $dir, $tam, $pub, $SshOpt)
+    Start-Job -Name "efb-$m" -ArgumentList $cfg, $User, $ThuMucMayChu, $tam, $tamMc, $pub, $SshOpt, $m, $guiDayDu -ScriptBlock {
+        param($cfg, $User, $dir, $tam, $tamMc, $pub, $SshOpt, $m, $DayDu)
         $dich = "$User@$($cfg.Ip)"
-        & scp.exe -i $cfg.Key @SshOpt (Get-ChildItem $tam -File).FullName "${dich}:$($dir -replace '\\','/')/"
+        $dirScp = $dir -replace '\\', '/'
+        # Manifest bản đang chạy trên máy này (chưa có = lần đầu → gửi đủ)
+        $cu = @{}
+        $fCu = Join-Path $tam "cu-$m.txt"
+        if (-not $DayDu) {
+            & scp.exe -i $cfg.Key @SshOpt "${dich}:$($cfg.Site -replace '\\','/')/_deploy_manifest.txt" $fCu 2>$null
+            if (Test-Path $fCu) {
+                foreach ($l in [IO.File]::ReadAllLines($fCu)) { $i = $l.LastIndexOf('|'); if ($i -gt 0) { $cu[$l.Substring(0, $i)] = $l.Substring($i + 1) } }
+            }
+        }
+        Write-Output ('NGUON=' + $(if ($cu.Count) { 'manifest' } else { 'day du' }))
+        $ds = @(foreach ($l in [IO.File]::ReadAllLines((Join-Path $tamMc '_efb_manifest.txt'))) {
+            $i = $l.LastIndexOf('|'); $r = $l.Substring(0, $i)
+            if ($cu[$r] -ne $l.Substring($i + 1)) { $r }
+        })
+        Write-Output ('DOI=' + $ds.Count)
+        # File ngoài wwwroot (DLL, appsettings, web.config, runtimes…) bị IIS khoá / cần khởi động lại → phải app_offline
+        Write-Output ('CAN_TAT=' + [int](@($ds | Where-Object { $_ -notlike 'wwwroot\*' }).Count -gt 0))
+        Write-Output ('DS=' + (($ds | Select-Object -First 8) -join ', ') + $(if ($ds.Count -gt 8) { ", … (+$($ds.Count - 8))" }))
+        $guiLen = @(Get-ChildItem $tamMc -File | ForEach-Object FullName)
+        # tar.exe (bsdtar) trên Windows không đọc được đường dẫn có dấu trong danh sách -T → các file đó gửi riêng bằng scp
+        $dsTar = @($ds | Where-Object { $_ -notmatch '[^\x20-\x7E]' })
+        $dsRieng = @($ds | Where-Object { $_ -match '[^\x20-\x7E]' })
+        $tar = $null
+        if ($dsTar.Count) {
+            $fDs = Join-Path $tam "ds-$m.txt"
+            [IO.File]::WriteAllLines($fDs, [string[]]($dsTar -replace '\\', '/'), (New-Object Text.UTF8Encoding $false))
+            $tar = Join-Path $tam "goi-$m.tar"
+            & tar.exe -cf $tar -C $pub -T $fDs
+            if ($LASTEXITCODE -ne 0) { Write-Output 'ERR=TAR_LOCAL'; return }
+        }
+        & ssh.exe -i $cfg.Key @SshOpt $dich "powershell -NoProfile -Command Remove-Item $dir\_efb_goi.tar -Force -ErrorAction SilentlyContinue" | Out-Null
+        & scp.exe -i $cfg.Key @SshOpt $guiLen "${dich}:$dirScp/"
+        if ($tar) { & scp.exe -i $cfg.Key @SshOpt $tar "${dich}:$dirScp/_efb_goi.tar" }
         & ssh.exe -i $cfg.Key @SshOpt $dich "powershell -NoProfile -ExecutionPolicy Bypass -File $dir\_efb_prep.ps1"
-        & scp.exe -i $cfg.Key @SshOpt -r "$pub\*" "${dich}:$($dir -replace '\\','/')/_efb_staging/"
+        foreach ($r in $dsRieng) {
+            $thuMuc = Split-Path $r -Parent
+            if ($thuMuc) { & ssh.exe -i $cfg.Key @SshOpt $dich "powershell -NoProfile -Command New-Item -ItemType Directory -Force '$dir\_efb_staging\$thuMuc'" | Out-Null }
+            & scp.exe -i $cfg.Key @SshOpt (Join-Path $pub $r) "${dich}:$dirScp/_efb_staging/$($r -replace '\\','/')"
+        }
         & ssh.exe -i $cfg.Key @SshOpt $dich "powershell -NoProfile -ExecutionPolicy Bypass -File $dir\_efb_check.ps1"
     }
 }
 $jobs | Wait-Job | Out-Null
-$stg = @{}
+$canTat = @{}
 foreach ($m in $May) {
     $ra = Receive-Job -Name "efb-$m" 2>$null
     Remove-Job -Name "efb-$m" -Force
-    $d = GiaTri $ra 'STG_DLL'; $n = GiaTri $ra 'STG_FILES'
-    $stg[$m] = "$n file"
-    Write-Host "  .$m staging: DLL=$d, $n file"
-    if ("$d" -ne "$dllMay" -or "$n" -ne "$soFile") { Dung ".$m staging không khớp bản build (DLL $dllMay, $soFile file). Site chưa bị đụng." }
+    $loi = GiaTri $ra 'ERR'
+    if ($loi) { Dung ".$m staging báo $loi. Site chưa bị đụng." }
+    $doi = GiaTri $ra 'DOI'; $d = GiaTri $ra 'STG_DLL'; $n = GiaTri $ra 'STG_FILES'
+    $canTat[$m] = GiaTri $ra 'CAN_TAT'
+    Write-Host "  .$m staging ($(GiaTri $ra 'NGUON')): $n/$doi file đổi$(if ($canTat[$m] -eq '1') { ', có DLL/cấu hình → tắt site ngắn' } else { ', chỉ wwwroot → không tắt site' })"
+    if ($doi -ne '0') { Write-Host "     $(GiaTri $ra 'DS')" -ForegroundColor DarkGray }
+    if ("$n" -ne "$doi" -or ($d -ne '0' -and "$d" -ne "$dllMay")) { Dung ".$m staging không khớp (nhận $n file, cần $doi; DLL $d/$dllMay). Site chưa bị đụng." }
 }
 
 if ($ChiStaging) {
@@ -241,7 +319,7 @@ $ketQua = @()
 foreach ($m in $May) {
     $cfg = $DsMay[$m]
     Buoc "Deploy .$m ($($cfg.Site))"
-    $ra = ChayScript $cfg '_efb_deploy.ps1' "-site $($cfg.Site) -info $infoMoi"
+    $ra = ChayScript $cfg '_efb_deploy.ps1' "-site $($cfg.Site) -info $infoMoi -tat $($canTat[$m])"
     $loi = GiaTri $ra 'ERR'
     if ($loi) { Dung ".$m báo $loi" }
 
