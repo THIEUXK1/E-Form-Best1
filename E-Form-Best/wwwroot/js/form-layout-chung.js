@@ -247,7 +247,8 @@ function applyZoom(percent) {
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
     initLanguageGTranslate();
-    initZoom();
+    // Trang có iframe vẽ (Thiết kế sơ đồ) không được zoom body: lệch toạ độ chuột trong draw.io
+    if (!document.body.hasAttribute('data-khong-zoom')) initZoom();
 
     const sidebarNav = document.getElementById('main-sidebar-nav');
     if (!sidebarNav) return;

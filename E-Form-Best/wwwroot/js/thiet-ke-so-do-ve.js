@@ -111,8 +111,11 @@
     }
 
     // Tham số draw.io: embed + proto=json; offline/stealth/pwa=0 để KHÔNG gọi ra Internet — mọi thứ chạy từ /drawio.
+    // Ngôn ngữ draw.io theo lựa chọn chung của E-Form (siteLangGlobal, cùng nút ở các layout khác);
+    // draw.io dùng mã 'zh' cho tiếng Trung giản thể (resources/dia_zh.txt).
+    var maNgonNgu = { 'vi': 'vi', 'en': 'en', 'zh-CN': 'zh' }[localStorage.getItem('siteLangGlobal') || 'vi'] || 'vi';
     var thamSo = [
-        'embed=1', 'proto=json', 'spin=1', 'lang=vi', 'offline=1', 'stealth=1', 'pwa=0',
+        'embed=1', 'proto=json', 'spin=1', 'lang=' + maNgonNgu, 'offline=1', 'stealth=1', 'pwa=0',
         'libraries=1', 'noExitBtn=1', 'saveAndExit=0', 'modified=unsavedChanges', 'keepmodified=1'
     ];
     if (!duocSua) thamSo.push('chrome=0'); // chỉ xem: ẩn toàn bộ công cụ sửa
@@ -350,6 +353,14 @@
     });
     document.addEventListener('click', function (ev) {
         if (!hopChiaSe.hidden && !hopChiaSe.contains(ev.target)) hopChiaSe.hidden = true;
+    });
+    // ---- Ngôn ngữ: dùng chung changeLanguageGTranslate (form-layout-chung.js) → đổi luôn ở mọi layout khác.
+    // Hàm đó tải lại trang; có thay đổi chưa lưu thì beforeunload bên dưới tự hỏi lại.
+    document.addEventListener('click', function (ev) {
+        var muc = ev.target.closest('[data-ngon-ngu]');
+        if (!muc || typeof changeLanguageGTranslate !== 'function') return;
+        ev.preventDefault();
+        changeLanguageGTranslate(muc.dataset.ngonNgu, muc.dataset.nhan);
     });
     oCongKhai.addEventListener('change', function () {
         var muon = oCongKhai.checked;
