@@ -278,7 +278,8 @@
             var ten = w.mxResources && w.mxResources.get('help');
             if (!ten || !d) return;
             var an = function () {
-                d.querySelectorAll('.geMenubar > a.geItem').forEach(function (a) {
+                // Mỗi mục menu là phần tử class 'geMenubar' (Menubar.prototype.addMenu trong js/grapheditor/Menus.js)
+                d.querySelectorAll('.geMenubarContainer .geMenubar').forEach(function (a) {
                     if (a.textContent.trim() === ten) a.style.display = 'none';
                 });
             };
