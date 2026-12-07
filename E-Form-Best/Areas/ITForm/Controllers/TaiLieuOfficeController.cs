@@ -169,7 +169,6 @@ namespace E_Form_Best.Areas.ITForm.Controllers
                 var duocSua = DuocSua(tl);
                 var het = DateTimeOffset.UtcNow.AddHours(12).ToUnixTimeSeconds();
                 var urlFile = $"{eform}/TaiLieuOffice/{id}/File?v={tl.PhienBan}&het={het}&ky={OnlyOfficeJwt.KyUrl(secret, $"file|{id}|{het}")}";
-
                 // Tài liệu Office chỉ dùng để XEM (kể cả chủ tài liệu / quản trị): không cấp quyền sửa và không gửi
                 // callbackUrl, nên OnlyOffice không thể ghi đè file trên share. duocSua chỉ còn dùng cho đổi tên/công khai/xoá.
                 var editorConfig = new Dictionary<string, object?>
@@ -211,13 +210,32 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         [HttpGet("/TaiLieuOffice/{id:int}/File")]
         public async Task<IActionResult> TaiFile(int id, long het, string? ky)
         {
-            if (Secret is not { } secret || !OnlyOfficeJwt.DungKyUrl(secret, $"file|{id}|{het}", ky)
-                || DateTimeOffset.FromUnixTimeSeconds(het) < DateTimeOffset.UtcNow) return Unauthorized();
+            // OnlyOffice chỉ báo "Tải về không thành công" chung chung → ghi rõ lý do từ chối ở đây để tra log
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+            if (Secret is not { } secret || !OnlyOfficeJwt.DungKyUrl(secret, $"file|{id}|{het}", ky))
+            {
+                _logger.LogWarning("TaiLieuOffice {Id}/File từ {Ip}: sai chữ ký hoặc chưa cấu hình JwtSecret", id, ip);
+                return Unauthorized();
+            }
+            if (DateTimeOffset.FromUnixTimeSeconds(het) < DateTimeOffset.UtcNow)
+            {
+                _logger.LogWarning("TaiLieuOffice {Id}/File từ {Ip}: link hết hạn", id, ip);
+                return Unauthorized();
+            }
             var tl = await _context.ItTaiLieuOffices.AsNoTracking().Where(x => x.IdTaiLieu == id && x.NgayXoa == null)
                 .Select(x => new { x.FileChiaSe, x.Loai, x.Ten }).FirstOrDefaultAsync();
-            if (tl == null || ThuMucBanVe() is not { } goc) return NotFound();
+            if (tl == null || ThuMucBanVe() is not { } goc)
+            {
+                _logger.LogWarning("TaiLieuOffice {Id}/File từ {Ip}: không có bản ghi hoặc chưa cấu hình ThuMucBanVe", id, ip);
+                return NotFound();
+            }
             var duongDan = Path.Combine(goc, tl.FileChiaSe);
-            if (!System.IO.File.Exists(duongDan)) return NotFound();
+            if (!System.IO.File.Exists(duongDan))
+            {
+                _logger.LogWarning("TaiLieuOffice {Id}/File từ {Ip}: không thấy file {DuongDan}", id, ip, duongDan);
+                return NotFound();
+            }
+            _logger.LogInformation("TaiLieuOffice {Id}/File từ {Ip}: trả file {DuongDan}", id, ip, duongDan);
             var luong = new FileStream(duongDan, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             return File(luong, CacLoai.TryGetValue(tl.Loai, out var l) ? l.Mime : "application/octet-stream", $"{tl.Ten}.{tl.Loai}");
         }
