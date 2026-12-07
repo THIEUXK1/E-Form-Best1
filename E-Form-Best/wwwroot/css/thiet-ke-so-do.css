@@ -325,6 +325,7 @@ body.tksd-ve-body { top: 0 !important; }
 .tksd-cad-tha.dang-keo { border-color: var(--tksd-mau); background: var(--tksd-mau-nhat); }
 .tksd-cad-loi { max-width: 640px; padding: 10px 14px; background: #fce8e6; color: #a50e0e; border-radius: 8px; }
 .tksd-cad-loi[hidden] { display: none; }
+#tksd-nut-dong-cad[hidden] { display: none; }
 
 /* ===== Hộp "Lịch sử sử dụng" (chỉ quyền All) ===== */
 .tksd-hop-lich-su { width: min(1200px, 95vw); }

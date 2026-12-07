@@ -18,9 +18,11 @@
     var oLoi = document.getElementById('tksd-cad-loi');
     var oTen = document.getElementById('tksd-ten');
     var oTrangThai = document.getElementById('tksd-trang-thai');
+    var nutDong = document.getElementById('tksd-nut-dong-cad');
 
     var boXem = null;      // Promise<window.CadXem> sau lần khởi tạo đầu
     var dangMo = false;
+    var lanMo = 0;         // tăng mỗi lần mở/đóng: kết quả của lần mở đã bị Đóng giữa chừng thì bỏ qua
 
     function baoTrangThai(chu, loai) {
         oTrangThai.textContent = chu;
@@ -77,6 +79,9 @@
         // Lưu Blob kèm tên: File qua structured clone vẫn giữ tên, nhưng ghi rõ cho chắc ở mọi trình duyệt
         return thaoTacKho('readwrite', function (kho) { return kho.put({ ten: file.name, blob: file, luc: Date.now() }, KHOA); });
     }
+    function xoaBanVe() {
+        return thaoTacKho('readwrite', function (kho) { return kho.delete(KHOA); });
+    }
     function docBanVe() {
         return thaoTacKho('readonly', function (kho) { return kho.get(KHOA); });
     }
@@ -89,6 +94,9 @@
         if (file.size > DUNG_LUONG_TOI_DA) { baoLoi('File quá lớn (tối đa 500 MB).'); return; }
 
         dangMo = true;
+        var lan = ++lanMo;
+        // Đóng được ngay cả khi đang đọc (file lớn/hỏng có thể kẹt ở "Parsing file")
+        nutDong.hidden = false;
         // Hiện khung trước khi khởi tạo: bộ xem lấy kích thước canvas theo khung lúc tạo
         batDau.hidden = true;
         khung.classList.add('tksd-cad-hien');
@@ -98,10 +106,12 @@
 
         napBoXem()
             .then(function (cad) {
+                if (lan !== lanMo) return;
                 baoTrangThai('Đang đọc bản vẽ...', 'dang');
                 return cad.mo(file);
             })
             .then(function (ok) {
+                if (lan !== lanMo) return;
                 if (ok === false) throw new Error('File hỏng hoặc phiên bản DWG chưa hỗ trợ.');
                 baoTrangThai('Chỉ xem · bản vẽ đọc trên máy bạn, không lưu lên máy chủ', 'tot');
                 if (laMoLai) return;
@@ -111,13 +121,16 @@
                 });
             })
             .catch(function (e) {
+                if (lan !== lanMo) return;
                 // Chưa từng mở được bản vẽ nào thì quay lại màn chọn file để thấy lỗi
                 if (!khung.dataset.daMo) { batDau.hidden = false; khung.classList.remove('tksd-cad-hien'); oTen.textContent = 'AutoCAD'; }
                 baoLoi('Không mở được "' + file.name + '": ' + ((e && e.message) || 'lỗi không rõ'));
             })
             .then(function () {
+                if (lan !== lanMo) return;
                 dangMo = false;
                 if (khung.classList.contains('tksd-cad-hien') && !oLoi.textContent) khung.dataset.daMo = '1';
+                nutDong.hidden = !khung.dataset.daMo;
             });
     }
 
@@ -147,6 +160,22 @@
         ev.preventDefault();
         vungTha.classList.remove('dang-keo');
         moFile(ev.dataTransfer.files[0]);
+    });
+
+    // ---- Đóng bản vẽ: quên bản đã nhớ (F5 không mở lại) và quay về màn chọn file ----
+    // Bản vẽ cũ vẫn nằm trong bộ xem nhưng khung bị ẩn; lần mở file sau bộ xem thay bằng bản mới.
+    nutDong.addEventListener('click', function () {
+        lanMo++;           // bỏ kết quả của lần mở đang chạy dở (bộ xem vẫn đọc nền, lần mở sau thay bản khác)
+        dangMo = false;
+        xoaBanVe().catch(function () { /* không xoá được kho: vẫn đóng trên màn hình */ });
+        delete khung.dataset.daMo;
+        khung.classList.remove('tksd-cad-hien');
+        batDau.hidden = false;
+        nutDong.hidden = true;
+        oTen.textContent = 'AutoCAD';
+        document.title = 'AutoCAD - Thiết kế sơ đồ';
+        baoLoi('');
+        baoTrangThai('Chọn file .dwg / .dxf để xem');
     });
 
     // ---- Vào trang / F5: có bản vẽ đã lưu thì mở lại luôn ----
