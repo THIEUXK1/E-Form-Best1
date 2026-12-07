@@ -192,9 +192,9 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         }
 
         /// <summary>
-        /// Chế độ AutoCAD: xem file .dwg/.dxf chọn từ máy; quyền All sửa cơ bản và lưu ngược vào file trên máy (DXF).
-        /// File đọc/ghi ngay trên trình duyệt (bộ xem tự host ở wwwroot/cad-viewer, DWG đọc bằng LibreDWG WebAssembly)
-        /// — không gửi lên máy chủ, không lưu DB, nên quyền sửa chỉ là ẩn/hiện công cụ ở view.
+        /// Chế độ AutoCAD: chỉ XEM file .dwg/.dxf chọn từ máy. File đọc ngay trên trình duyệt
+        /// (bộ xem tự host ở wwwroot/cad-viewer, DWG đọc bằng LibreDWG WebAssembly) — không gửi lên máy chủ, không lưu DB.
+        /// Không có Lưu: bộ ghi DXF của thư viện ra file AutoCAD từ chối (07/12/2026 kiểm bằng AutoCAD 2023).
         /// </summary>
         [HttpGet("/ThietKeSoDo/AutoCad")]
         public IActionResult AutoCad()

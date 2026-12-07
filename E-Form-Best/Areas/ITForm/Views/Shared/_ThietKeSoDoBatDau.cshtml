@@ -6,9 +6,9 @@
     var (icon, ten, moTa) = Model.CheDo switch
     {
         "visio" => ("fa-object-group", "Visio", "Mở file .vsdx trên máy, sửa bằng trình vẽ rồi lưu: bản gốc giữ nguyên, bản sửa ghi ra .vsdx trên thư mục BanVeIT."),
-        "docx" => ("fa-file-word-o", "Word", "Soạn tài liệu .docx ngay trên web, lưu thẳng vào thư mục BanVeIT của bạn."),
-        "xlsx" => ("fa-file-excel-o", "Excel", "Làm bảng tính .xlsx ngay trên web, lưu thẳng vào thư mục BanVeIT của bạn."),
-        "pptx" => ("fa-file-powerpoint-o", "PowerPoint", "Soạn bản trình chiếu .pptx ngay trên web, lưu thẳng vào thư mục BanVeIT của bạn."),
+        "docx" => ("fa-file-word-o", "Word", "Xem tài liệu .docx ngay trên web (chỉ xem, không sửa). Kéo thả file vào trang này để mở."),
+        "xlsx" => ("fa-file-excel-o", "Excel", "Xem bảng tính .xlsx ngay trên web (chỉ xem, không sửa). Kéo thả file vào trang này để mở."),
+        "pptx" => ("fa-file-powerpoint-o", "PowerPoint", "Xem bản trình chiếu .pptx ngay trên web (chỉ xem, không sửa). Kéo thả file vào trang này để mở."),
         _ => ("fa-file-o", "", "")
     };
 }
@@ -34,11 +34,9 @@
             }
             else
             {
-                <button type="button" class="tksd-the-tao" data-tao="@Model.CheDo">
-                    <i class="fa fa-plus"></i><b>@ten trống</b><small>Tạo file .@Model.CheDo mới</small>
-                </button>
-                <button type="button" class="tksd-the-tao tksd-the-tao-phu" data-tai-len="@Model.CheDo">
-                    <i class="fa fa-upload"></i><b>Tải lên</b><small>File .@Model.CheDo có sẵn trên máy</small>
+                @* Chỉ xem: không tạo file trắng; chọn file hoặc kéo thả file vào bất kỳ chỗ nào trên màn này *@
+                <button type="button" class="tksd-the-tao tksd-the-keo-tha" data-tai-len="@Model.CheDo">
+                    <i class="fa fa-upload"></i><b>Mở file @ten để xem</b><small>Chọn file .@Model.CheDo trên máy · hoặc kéo thả file vào đây</small>
                 </button>
             }
             <span class="tksd-tao-moi-loi"></span>

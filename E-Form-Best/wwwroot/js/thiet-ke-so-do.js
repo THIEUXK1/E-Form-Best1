@@ -250,23 +250,28 @@
             .then(sauKhiTao).catch(loiTao);
     });
 
+    // Gửi file Office lên server rồi chuyển sang trang xem (dùng cho cả nút chọn file và kéo thả)
+    function taiLenOffice(f) {
+        if (!f) return;
+        if (/\.(doc|xls|ppt)$/i.test(f.name)) { baoTao('File đời cũ: mở bằng Office rồi Lưu thành .docx/.xlsx/.pptx trước.'); return; }
+        if (!/\.(docx|xlsx|pptx)$/i.test(f.name)) { baoTao('Chỉ nhận file .docx, .xlsx, .pptx.'); return; }
+        if (f.size > 50 * 1024 * 1024) { baoTao('File quá lớn (tối đa 50 MB).'); return; }
+        var fd = new FormData();
+        fd.append('file', f);
+        fd.append('maGui', maGuiTao);
+        baoTao('Đang mở ' + f.name + '...');
+        khoaNutTao(true);
+        fetch('/TaiLieuOffice/TaiLen', {
+            method: 'POST', body: fd,
+            headers: { 'Accept': 'application/json', 'RequestVerificationToken': layToken() }
+        }).then(docJson).then(sauKhiTao).catch(loiTao);
+    }
+
     if (oFileOffice) {
         oFileOffice.addEventListener('change', function () {
             var f = oFileOffice.files && oFileOffice.files[0];
             oFileOffice.value = '';
-            if (!f) return;
-            if (/\.(doc|xls|ppt)$/i.test(f.name)) { baoTao('File đời cũ: mở bằng Office rồi Lưu thành .docx/.xlsx/.pptx trước.'); return; }
-            if (!/\.(docx|xlsx|pptx)$/i.test(f.name)) { baoTao('Chỉ nhận file .docx, .xlsx, .pptx.'); return; }
-            if (f.size > 50 * 1024 * 1024) { baoTao('File quá lớn (tối đa 50 MB).'); return; }
-            var fd = new FormData();
-            fd.append('file', f);
-            fd.append('maGui', maGuiTao);
-            baoTao('Đang tải lên ' + f.name + '...');
-            khoaNutTao(true);
-            fetch('/TaiLieuOffice/TaiLen', {
-                method: 'POST', body: fd,
-                headers: { 'Accept': 'application/json', 'RequestVerificationToken': layToken() }
-            }).then(docJson).then(sauKhiTao).catch(loiTao);
+            taiLenOffice(f);
         });
     }
 
@@ -304,5 +309,42 @@
         };
         ganTab(batDau, function (pv) { phamViBd = pv; napBd(); });
         napBd();
+
+        // Word/Excel/PowerPoint: kéo thả file từ máy vào bất kỳ đâu trên màn để mở xem.
+        // Đếm dragenter/dragleave vì đi qua phần tử con cũng bắn dragleave, đếm thì viền không nhấp nháy.
+        if (LA_OFFICE[cheDoBd]) {
+            var demKeo = 0;
+            var coFile = function (ev) { return ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') >= 0; };
+            var hienKeo = function (bat) { batDau.classList.toggle('tksd-dang-keo', bat); };
+            document.addEventListener('dragenter', function (ev) {
+                if (!coFile(ev)) return;
+                ev.preventDefault();
+                demKeo++;
+                hienKeo(true);
+            });
+            document.addEventListener('dragover', function (ev) {
+                if (!coFile(ev)) return;
+                ev.preventDefault(); // không chặn thì trình duyệt tự mở file sang tab khác
+                ev.dataTransfer.dropEffect = 'copy';
+            });
+            document.addEventListener('dragleave', function (ev) {
+                if (!coFile(ev)) return;
+                demKeo = Math.max(0, demKeo - 1);
+                if (!demKeo) hienKeo(false);
+            });
+            document.addEventListener('drop', function (ev) {
+                if (!coFile(ev)) return;
+                ev.preventDefault();
+                demKeo = 0;
+                hienKeo(false);
+                if (hop && !hop.hidden) hop.hidden = true;
+                var ds = ev.dataTransfer.files;
+                oLoiDangDung = batDau.querySelector('.tksd-tao-moi-loi');
+                baoTao('');
+                if (!ds || !ds.length) return;
+                if (ds.length > 1) { baoTao('Mỗi lần chỉ mở 1 file.'); return; }
+                taiLenOffice(ds[0]);
+            });
+        }
     }
 })();
