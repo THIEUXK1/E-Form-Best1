@@ -52,6 +52,17 @@ namespace E_Form_Best.Areas.ITForm.Services
             canLuu = false;
             if (string.IsNullOrEmpty(matKhau)) return false;
 
+            // Mật khẩu tạm admin cấp (5 phút, 1 lần), kiểm trước mật khẩu thật và không đụng tới mật khẩu thật.
+            // Dùng xong thì xoá ngay (canLuu = true) để không đăng nhập lại được bằng nó trong phần thời gian còn lại.
+            if (!string.IsNullOrEmpty(user.MatKhauTamHash) && user.MatKhauTamHetHan > DateTime.Now
+                && BoBam.VerifyHashedPassword(user, user.MatKhauTamHash, matKhau) != PasswordVerificationResult.Failed)
+            {
+                user.MatKhauTamHash = null;
+                user.MatKhauTamHetHan = null;
+                canLuu = true;
+                return true;
+            }
+
             // Có bản băm thì chỉ tin bản băm: mat_khau thô sót lại (vd. app cũ ghi đè) không được mở cửa sau
             if (!string.IsNullOrEmpty(user.MatKhauHash))
             {

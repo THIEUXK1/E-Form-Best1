@@ -363,9 +363,12 @@ namespace E_Form_Best.Areas.AdminForm.Controllers
                     .Distinct()
                     .CountAsync();
 
-                // Dung lượng database thực tế lấy trực tiếp từ SQL Server (qua kết nối cấu hình sẵn của app)
+                // Dung lượng database thực tế lấy trực tiếp từ SQL Server (qua kết nối cấu hình sẵn của app).
+                // Dùng sys.database_files (mọi user trong DB đều xem được) thay sys.master_files: login app
+                // quyền tối thiểu (không phải sa) không có VIEW ANY DEFINITION nên sys.master_files trả rỗng.
                 var dbSizeRows = await _context.Database
-                    .SqlQueryRaw<decimal>("SELECT CAST(SUM(CAST(size AS BIGINT)) * 8.0 / 1024 AS DECIMAL(18,2)) AS Value FROM sys.master_files WHERE database_id = DB_ID()")
+                    // decimal? : SUM trả NULL khi không thấy dòng nào thì hiện trống, không làm hỏng cả API thống kê
+                    .SqlQueryRaw<decimal?>("SELECT CAST(SUM(CAST(size AS BIGINT)) * 8.0 / 1024 AS DECIMAL(18,2)) AS Value FROM sys.database_files")
                     .ToListAsync();
                 var dbSizeMb = dbSizeRows.FirstOrDefault();
 

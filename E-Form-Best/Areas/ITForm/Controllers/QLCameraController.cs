@@ -337,6 +337,101 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         }
 
 
+        /// <summary>
+        /// Xuất Excel danh sách camera tab Giám sát PFVN/MEGA kèm vị trí: switch/cổng dò SNMP, vị trí khai ở
+        /// "Tài sản camera" (khớp IP, không có thì khớp đầu ghi + kênh) và ghi chú người dùng.
+        /// </summary>
+        [HttpGet("/QLCamera/{congTy:regex(^(PFVN|MEGA)$)}/GiamSat/XuatExcel")]
+        public async Task<IActionResult> CongTyKhacXuatExcel(string congTy, [FromServices] CameraXemTrucTiepService xem)
+        {
+            var cty = CongTyHopLe(congTy);
+            if (!CoQuyenXem(cty)) return StatusCode(403);
+
+            try
+            {
+                var (capNhat, ds) = await xem.DanhSachKenhCongTyAsync(cty, HttpContext.RequestAborted);
+                var dsIp = ds.Select(x => x.Nvr).Distinct().ToList();
+
+                var doiLuc = (await _context.KkCameraTrangThais.Where(x => dsIp.Contains(x.NvrIp))
+                        .Select(x => new { x.NvrIp, x.Kenh, x.DoiLuc }).ToListAsync())
+                    .ToDictionary(x => (x.NvrIp, x.Kenh), x => x.DoiLuc);
+                var ghiChu = (await _context.KkCameraGhiChus.Where(x => dsIp.Contains(x.NvrIp) && x.GhiChu != null)
+                        .Select(x => new { x.NvrIp, x.Kenh, x.GhiChu }).ToListAsync())
+                    .ToDictionary(x => (x.NvrIp, x.Kenh), x => x.GhiChu);
+
+                var taiSan = await _context.KkCameras
+                    .Where(x => x.NgayXoa == null && x.IdcongTyNavigation != null && x.IdcongTyNavigation.TenCongTy == cty)
+                    .Select(x => new
+                    {
+                        x.DiaChiIp, x.DauGhi, x.Kenh, x.ViTri,
+                        TenBoPhan = x.IdboPhanNavigation != null ? x.IdboPhanNavigation.TenBoPhan : null
+                    })
+                    .ToListAsync();
+                var theoIp = taiSan.Where(x => !string.IsNullOrWhiteSpace(x.DiaChiIp))
+                    .GroupBy(x => x.DiaChiIp!.Trim()).ToDictionary(g => g.Key, g => g.First());
+                var theoKenh = taiSan.Where(x => !string.IsNullOrWhiteSpace(x.DauGhi) && x.Kenh != null)
+                    .GroupBy(x => (x.DauGhi!.Trim(), x.Kenh!.Value)).ToDictionary(g => g.Key, g => g.First());
+
+                using var wb = new ClosedXML.Excel.XLWorkbook();
+                var ws = wb.AddWorksheet("Camera " + cty);
+                string[] tieuDe =
+                {
+                    "#", "Trạng thái", "Tên camera", "IP camera", "Đầu ghi", "IP đầu ghi", "Kênh",
+                    "Vị trí (tài sản)", "Bộ phận", "Switch", "IP switch", "Cổng", "VLAN", "MAC", "Chắc chắn",
+                    "Đường đi", "Đổi trạng thái lúc", "Ghi chú"
+                };
+                ws.Cell(1, 1).Value = $"Danh sách camera {cty} — dữ liệu lúc {capNhat:dd/MM/yyyy HH:mm}, xuất {DateTime.Now:dd/MM/yyyy HH:mm}";
+                ws.Cell(1, 1).Style.Font.Bold = true;
+                for (var c = 0; c < tieuDe.Length; c++) ws.Cell(3, c + 1).Value = tieuDe[c];
+                var hang = ws.Range(3, 1, 3, tieuDe.Length);
+                hang.Style.Font.Bold = true;
+                hang.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml("#E8EEF7");
+
+                var r = 4;
+                foreach (var (x, i) in ds.OrderBy(x => x.Nvr).ThenBy(x => x.Kenh).Select((x, i) => (x, i)))
+                {
+                    var ts = (!string.IsNullOrWhiteSpace(x.IpCamera) ? theoIp.GetValueOrDefault(x.IpCamera.Trim()) : null)
+                             ?? theoKenh.GetValueOrDefault((x.Nvr, x.Kenh));
+                    var sw = x.CongSwitch;
+                    ws.Cell(r, 1).Value = i + 1;
+                    ws.Cell(r, 2).Value = x.Online ? "Hoạt động" : "Mất kết nối";
+                    ws.Cell(r, 3).Value = string.IsNullOrWhiteSpace(x.Ten) ? $"Kênh {x.Kenh}" : x.Ten;
+                    ws.Cell(r, 4).Value = x.IpCamera;
+                    ws.Cell(r, 5).Value = CameraXemTrucTiepService.TenDauGhiCongTy(cty, x.Nvr, x.TenDauGhi);
+                    ws.Cell(r, 6).Value = x.Nvr;
+                    ws.Cell(r, 7).Value = x.Kenh;
+                    ws.Cell(r, 8).Value = ts?.ViTri;
+                    ws.Cell(r, 9).Value = ts?.TenBoPhan;
+                    ws.Cell(r, 10).Value = sw?.SwitchTen;
+                    ws.Cell(r, 11).Value = sw?.SwitchIp;
+                    ws.Cell(r, 12).Value = sw?.Cong;
+                    if (sw?.Vlan != null) ws.Cell(r, 13).Value = sw.Vlan.Value;
+                    ws.Cell(r, 14).Value = sw?.Mac;
+                    ws.Cell(r, 15).Value = sw == null ? "" : sw.ChacChan ? "Có" : "Tham khảo";
+                    ws.Cell(r, 16).Value = sw == null ? "" : string.Join(" → ", sw.DuongDi.Select(d => ((d.Ten ?? d.Ip) + " " + d.Cong).Trim()));
+                    var luc = doiLuc.GetValueOrDefault((x.Nvr, x.Kenh));
+                    if (luc != null) { ws.Cell(r, 17).Value = luc.Value; ws.Cell(r, 17).Style.DateFormat.Format = "dd/MM/yyyy HH:mm"; }
+                    ws.Cell(r, 18).Value = ghiChu.GetValueOrDefault((x.Nvr, x.Kenh));
+                    if (!x.Online) ws.Cell(r, 2).Style.Font.FontColor = ClosedXML.Excel.XLColor.Red;
+                    r++;
+                }
+
+                if (r > 4) ws.Range(3, 1, r - 1, tieuDe.Length).SetAutoFilter();
+                ws.SheetView.FreezeRows(3);
+                ws.Columns().AdjustToContents(3, Math.Min(r, 500));
+                foreach (var c in new[] { 8, 16, 18 }) if (ws.Column(c).Width > 50) ws.Column(c).Width = 50;
+
+                using var ms = new MemoryStream();
+                wb.SaveAs(ms);
+                return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    $"Camera_{cty}_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or SqlException)
+            {
+                return Content("Không xuất được danh sách camera " + cty + ": " + ex.Message);
+            }
+        }
+
         /// <summary>Danh sách kênh camera PFVN/MEGA kèm giờ ảnh lưu (đọc "_kenh.json" trong thư mục ảnh lưu của công ty).</summary>
         [HttpGet("/QLCamera/{congTy:regex(^(PFVN|MEGA)$)}/DanhSach")]
         public async Task<IActionResult> CongTyKhacDanhSach(string congTy, [FromServices] CameraXemTrucTiepService xem)

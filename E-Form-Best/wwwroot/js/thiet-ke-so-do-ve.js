@@ -340,6 +340,58 @@
         });
     }
 
+    // ---- Kéo thả file .vsdx vào trang (chỉ chế độ Visio, người được sửa) ----
+    // Lớp phủ toàn màn hình hiện khi đang kéo file: che cả iframe draw.io để lần thả rơi về trang này
+    // (draw.io tự nhận file thả vào sẽ mở thành sơ đồ khác, mất file gốc giữ cho lần lưu đầu).
+    if (oFileVisio && document.body.classList.contains('tksd-cd-visio')) {
+        var lopTha = document.createElement('div');
+        lopTha.className = 'tksd-tha-file';
+        lopTha.hidden = true;
+        var lopThaHop = document.createElement('div');
+        lopThaHop.className = 'tksd-tha-file-hop';
+        var lopThaIcon = document.createElement('i');
+        lopThaIcon.className = 'fa fa-object-group';
+        var lopThaChu = document.createElement('b');
+        lopThaChu.textContent = 'Thả file Visio (.vsdx) vào đây để mở';
+        lopThaHop.appendChild(lopThaIcon);
+        lopThaHop.appendChild(lopThaChu);
+        lopTha.appendChild(lopThaHop);
+        document.body.appendChild(lopTha);
+
+        var coFile = function (ev) {
+            var dt = ev.dataTransfer;
+            return !!dt && Array.prototype.indexOf.call(dt.types || [], 'Files') >= 0;
+        };
+        var hienLopTha = function (ev) {
+            if (!coFile(ev)) return;
+            ev.preventDefault();
+            lopTha.hidden = false;
+        };
+        document.addEventListener('dragenter', hienLopTha);
+        document.addEventListener('dragover', function (ev) {
+            if (!coFile(ev)) return;
+            ev.preventDefault();
+            ev.dataTransfer.dropEffect = 'copy';
+            lopTha.hidden = false;
+        });
+        // Rời lớp phủ (ra ngoài cửa sổ) hoặc bấm Esc thì ẩn
+        lopTha.addEventListener('dragleave', function (ev) {
+            if (ev.target === lopTha) lopTha.hidden = true;
+        });
+        document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') lopTha.hidden = true; });
+        document.addEventListener('drop', function (ev) {
+            if (!coFile(ev)) return;
+            ev.preventDefault();
+            lopTha.hidden = true;
+            var f = ev.dataTransfer.files && ev.dataTransfer.files[0];
+            if (f) moFileVisio(f);
+        });
+        // Kéo thẳng từ ngoài vào vùng iframe: trang cha không nhận dragenter → nghe trong iframe (cùng gốc) để bật lớp phủ
+        khung.addEventListener('load', function () {
+            try { khung.contentDocument.addEventListener('dragenter', hienLopTha, true); } catch (e) { /* khác gốc: chỉ nhận khi kéo qua phần trang cha */ }
+        });
+    }
+
     // ---- Đổi tên ngay trên ô tiêu đề (như draw.io): Enter/bỏ chọn là lưu, Esc là huỷ ----
     function luuTen() {
         var ten = oTen.value.trim();

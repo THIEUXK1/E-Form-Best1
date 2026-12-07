@@ -170,16 +170,15 @@ namespace E_Form_Best.Areas.ITForm.Controllers
                 var het = DateTimeOffset.UtcNow.AddHours(12).ToUnixTimeSeconds();
                 var urlFile = $"{eform}/TaiLieuOffice/{id}/File?v={tl.PhienBan}&het={het}&ky={OnlyOfficeJwt.KyUrl(secret, $"file|{id}|{het}")}";
 
+                // Tài liệu Office chỉ dùng để XEM (kể cả chủ tài liệu / quản trị): không cấp quyền sửa và không gửi
+                // callbackUrl, nên OnlyOffice không thể ghi đè file trên share. duocSua chỉ còn dùng cho đổi tên/công khai/xoá.
                 var editorConfig = new Dictionary<string, object?>
                 {
-                    ["mode"] = duocSua ? "edit" : "view",
+                    ["mode"] = "view",
                     ["lang"] = "vi",
                     ["user"] = new Dictionary<string, object?> { ["id"] = IdToi().ToString(), ["name"] = TenToi() ?? "" },
-                    // forcesave: Ctrl+S ghi file lên share ngay (status 6), không phải đợi mọi người đóng tài liệu
-                    ["customization"] = new Dictionary<string, object?> { ["forcesave"] = true, ["compactHeader"] = true },
+                    ["customization"] = new Dictionary<string, object?> { ["compactHeader"] = true },
                 };
-                if (duocSua)
-                    editorConfig["callbackUrl"] = $"{eform}/TaiLieuOffice/{id}/Callback?ky={OnlyOfficeJwt.KyUrl(secret, $"cb|{id}")}";
 
                 var cauHinh = new Dictionary<string, object?>
                 {
@@ -193,7 +192,8 @@ namespace E_Form_Best.Areas.ITForm.Controllers
                         ["url"] = urlFile,
                         ["permissions"] = new Dictionary<string, object?>
                         {
-                            ["edit"] = duocSua, ["comment"] = duocSua, ["review"] = duocSua, ["download"] = true, ["print"] = true
+                            ["edit"] = false, ["comment"] = false, ["review"] = false, ["fillForms"] = false,
+                            ["modifyFilter"] = false, ["modifyContentControl"] = false, ["download"] = true, ["print"] = true
                         },
                     },
                     ["editorConfig"] = editorConfig,

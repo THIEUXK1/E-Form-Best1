@@ -1,8 +1,10 @@
 @{
     // Chế độ AutoCAD: xem file .dwg/.dxf chọn từ máy, đọc ngay trên trình duyệt (wwwroot/cad-viewer), không lưu máy chủ.
+    // Quyền All: sửa cơ bản + Lưu ngược vào file trên máy (DXF); tài khoản khác chỉ xem.
     // Toàn màn hình, không dùng _Layout — cùng khung đầu trang với trang vẽ sơ đồ (Ve.cshtml).
     Layout = null;
     var laQuanTri = ViewBag.LaQuanTri as bool? ?? false;
+    var duocSua = User.IsInRole("All");
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -12,7 +14,7 @@
     <title>AutoCAD - Thiết kế sơ đồ</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23c4161c'/%3E%3Cpath d='M6 18L12 5l6 13M8.6 13h6.8' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612052300">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612071600">
     <script src="~/js/google-translate-init.js?v=2"></script>
     <script async src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </head>
@@ -25,7 +27,14 @@
         </button>
         <div class="tksd-dau-giua">
             <span class="tksd-ten tksd-ten-tinh" id="tksd-ten" translate="no">AutoCAD</span>
-            <span class="tksd-nhan-chi-xem"><i class="fa fa-eye"></i> Chỉ xem</span>
+            @if (duocSua)
+            {
+                <span class="tksd-nhan-chi-xem"><i class="fa fa-pencil"></i> Sửa trên máy</span>
+            }
+            else
+            {
+                <span class="tksd-nhan-chi-xem"><i class="fa fa-eye"></i> Chỉ xem</span>
+            }
             <span class="tksd-trang-thai" id="tksd-trang-thai">Chọn file .dwg / .dxf để xem</span>
         </div>
         @await Html.PartialAsync("~/Areas/ITForm/Views/Shared/_ThietKeSoDoCheDo.cshtml", "autocad")
@@ -47,6 +56,10 @@
                 <button type="button" class="tksd-nut-nhat" id="tksd-nut-lich-su" title="Lịch sử sử dụng của mọi người (chỉ quyền All)"><i class="fa fa-history"></i> Lịch sử</button>
             }
             <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
+            @if (duocSua)
+            {
+                <button type="button" class="tksd-nut-nhat tksd-cad-nut-luu" id="tksd-nut-luu-cad" hidden><i class="fa fa-floppy-o"></i> <span>Lưu</span></button>
+            }
             <button type="button" class="tksd-nut-chia-se" id="tksd-nut-chon-cad"><i class="fa fa-upload"></i> Mở file CAD</button>
             <a href="/" class="tksd-nut-nha" title="Về trang chủ E-Form"><i class="fa fa-home"></i></a>
         </div>
@@ -56,6 +69,26 @@
         @* Bộ xem CAD vẽ vào đây (canvas + thanh công cụ của bộ xem); translate="no" để Google Translate không đụng vào *@
         <div class="tksd-cad-khung" id="tksd-cad-khung" translate="no"></div>
 
+        @if (duocSua)
+        {
+            @* Thanh sửa cơ bản (quyền All): mỗi nút chạy một lệnh của bộ xem; điểm/khoảng cách nhập ở dòng lệnh hoặc bấm trên bản vẽ *@
+            <div class="tksd-cad-sua" id="tksd-cad-sua" hidden>
+                <button type="button" data-lenh="line" title="Đường thẳng (LINE)"><i class="fa fa-minus"></i><small>Đường</small></button>
+                <button type="button" data-lenh="pline" title="Đa tuyến (PLINE)"><i class="fa fa-share-alt"></i><small>Đa tuyến</small></button>
+                <button type="button" data-lenh="rectang" title="Hình chữ nhật (RECTANG)"><i class="fa fa-square-o"></i><small>Chữ nhật</small></button>
+                <button type="button" data-lenh="circle" title="Hình tròn (CIRCLE)"><i class="fa fa-circle-thin"></i><small>Tròn</small></button>
+                <button type="button" data-lenh="mtext" title="Chữ (MTEXT)"><i class="fa fa-font"></i><small>Chữ</small></button>
+                <span class="tksd-cad-sua-ngan"></span>
+                <button type="button" data-lenh="move" title="Di chuyển (MOVE)"><i class="fa fa-arrows"></i><small>Di chuyển</small></button>
+                <button type="button" data-lenh="copy" title="Sao chép (COPY)"><i class="fa fa-clone"></i><small>Sao chép</small></button>
+                <button type="button" data-lenh="rotate" title="Xoay (ROTATE)"><i class="fa fa-repeat"></i><small>Xoay</small></button>
+                <button type="button" data-lenh="erase" title="Xoá đối tượng đang chọn (ERASE / phím Delete)"><i class="fa fa-trash-o"></i><small>Xoá</small></button>
+                <span class="tksd-cad-sua-ngan"></span>
+                <button type="button" data-lenh="undo" title="Hoàn tác (Ctrl+Z)"><i class="fa fa-undo"></i><small>Hoàn tác</small></button>
+                <button type="button" data-lenh="redo" title="Làm lại (Ctrl+Y)"><i class="fa fa-repeat fa-flip-horizontal"></i><small>Làm lại</small></button>
+            </div>
+        }
+
         @* Màn bắt đầu: chọn / kéo thả file; ẩn khi đã mở được bản vẽ *@
         <section class="tksd-bat-dau tksd-cad-bat-dau" id="tksd-cad-bat-dau">
             <div class="tksd-bat-dau-trong">
@@ -63,7 +96,14 @@
                     <i class="fa fa-cube"></i>
                     <div>
                         <h1>AutoCAD</h1>
-                        <p>Xem bản vẽ .dwg / .dxf ngay trên web: phóng to, kéo, bật tắt layer, đo khoảng cách. File chỉ đọc trên máy bạn, không tải lên máy chủ.</p>
+                        @if (duocSua)
+                        {
+                            <p>Xem và sửa cơ bản bản vẽ .dwg / .dxf ngay trên web (vẽ đường, hình, chữ, di chuyển, xoá...). File .dxf lưu ghi đè vào file gốc trên máy; file .dwg lưu thành .dxf. Không tải lên máy chủ.</p>
+                        }
+                        else
+                        {
+                            <p>Xem bản vẽ .dwg / .dxf ngay trên web: phóng to, kéo, bật tắt layer, đo khoảng cách. File chỉ đọc trên máy bạn, không tải lên máy chủ.</p>
+                        }
                     </div>
                 </div>
                 <div class="tksd-cad-tha" id="tksd-cad-tha">
@@ -71,7 +111,7 @@
                     <b>Kéo thả file .dwg / .dxf vào đây</b>
                     <span>hoặc</span>
                     <button type="button" class="tksd-the-tao tksd-cad-nut-chon" data-chon-cad>
-                        <i class="fa fa-folder-open-o"></i><b>Chọn file trên máy</b><small>.dwg, .dxf — tối đa 100 MB</small>
+                        <i class="fa fa-folder-open-o"></i><b>Chọn file trên máy</b><small>.dwg, .dxf — tối đa 500 MB</small>
                     </button>
                     <div class="tksd-cad-loi" id="tksd-cad-loi" hidden></div>
                 </div>
@@ -87,6 +127,6 @@
     <script src="~/js/form-layout-chung.js?v=3"></script>
     <script src="~/js/thiet-ke-so-do.js?v=8"></script>
     <script src="~/js/thiet-ke-so-do-lich-su.js?v=1"></script>
-    <script src="~/js/thiet-ke-so-do-autocad.js?v=1" data-goc="/cad-viewer/"></script>
+    <script src="~/js/thiet-ke-so-do-autocad.js?v=5" data-goc="/cad-viewer/" data-duoc-sua="@(duocSua ? "1" : "0")"></script>
 </body>
 </html>

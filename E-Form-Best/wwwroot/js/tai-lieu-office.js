@@ -18,7 +18,6 @@
     var id = parseInt(khung.dataset.id, 10) || 0;
     var duocSua = khung.dataset.duocSua === '1';
     var tenDaLuu = oTen.value;
-    var coThayDoi = false;
 
     function baoTrangThai(chu, loai) {
         oTrangThai.textContent = chu;
@@ -31,10 +30,6 @@
         baoTrangThai('Không mở được trình soạn', 'loi');
     }
 
-    function gioPhut() {
-        var d = new Date();
-        return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-    }
 
     function hienDuongDan(duongDan) {
         oDuongDan.textContent = duongDan ? 'File trên máy chủ: ' + duongDan : '';
@@ -56,12 +51,8 @@
                 cfg.width = '100%';
                 cfg.height = '100%';
                 cfg.events = {
-                    onAppReady: function () { baoTrangThai(duocSua ? 'Sẵn sàng · Ctrl+S để ghi file' : 'Chỉ xem', ''); },
-                    onDocumentStateChange: function (ev) {
-                        if (!duocSua) return;
-                        if (ev.data) { coThayDoi = true; baoTrangThai('Đang sửa...', 'chua'); }
-                        else if (coThayDoi) baoTrangThai('Đã đồng bộ lúc ' + gioPhut() + ' · Ctrl+S để ghi file lên máy chủ', 'tot');
-                    },
+                    // Trình OnlyOffice luôn ở chế độ xem (server không cấp quyền sửa)
+                    onAppReady: function () { baoTrangThai('Chỉ xem', ''); },
                     onError: function (ev) {
                         var d = ev && ev.data;
                         baoTrangThai('Lỗi trình soạn: ' + ((d && (d.errorDescription || d.errorCode)) || 'không rõ'), 'loi');

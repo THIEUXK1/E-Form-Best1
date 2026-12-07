@@ -30,6 +30,14 @@ public partial class User
     [StringLength(255)]
     public string? MatKhauHash { get; set; }
 
+    // Mật khẩu tạm do admin cấp ở Admin-E-Form-Best1 /QLtaiKhoan: băm, hết hạn theo GETDATE() của SQL Server, dùng 1 lần
+    [Column("mat_khau_tam_hash")]
+    [StringLength(255)]
+    public string? MatKhauTamHash { get; set; }
+
+    [Column("mat_khau_tam_het_han", TypeName = "datetime")]
+    public DateTime? MatKhauTamHetHan { get; set; }
+
     [Column("so_dien_thoai")]
     [StringLength(20)]
     public string? SoDienThoai { get; set; }
