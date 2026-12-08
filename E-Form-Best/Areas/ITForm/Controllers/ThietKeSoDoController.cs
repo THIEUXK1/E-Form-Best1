@@ -206,89 +206,87 @@ namespace E_Form_Best.Areas.ITForm.Controllers
 
         private bool DuocSuaCad() => User.IsInRole("All") || User.IsInRole("SuaAutoCad");
 
-        // Trình duyệt nén gzip trước khi gửi: DXF dạng chữ nén ~5-10 lần, và nginx WAF chặn body có "<svg", "&lt;"...
-        // (chữ trong bản vẽ có thể chứa) — gửi nén thì WAF không đọc được nội dung.
-        private const long CadGuiToiDa = 300L * 1024 * 1024;
-        private const long CadGiaiNenToiDa = 800L * 1024 * 1024;
+        // Sửa/Lưu AutoCAD đổi định dạng qua phiên nhiều bước (xem CadPhienDoi: nginx chặn body lớn, WAF chặn nhị phân,
+        // ODA chạy lâu hơn thời gian chờ của nginx): Phien → Phan (base64, ~3 MB/phần) → Chay → hỏi trạng thái → KetQua.
+        private IActionResult LoiCad(string s) => Json(new { thanhCong = false, thongBao = s });
 
-        private static async Task<byte[]> DocFileCadAsync(IFormFile file, CancellationToken huy)
+        private CadPhienDoi.Phien? PhienCua(Guid ma) => CadPhienDoi.Lay(ma, IdToi());
+        private const string PhienMat = "Phiên đổi bản vẽ không còn (quá hạn hoặc máy chủ vừa khởi động lại) — thử lại.";
+
+        [HttpPost("/ThietKeSoDo/AutoCad/Phien")]
+        [ValidateAntiForgeryToken]
+        public IActionResult AutoCadPhien()
         {
-            await using var s = file.OpenReadStream();
-            using var ms = new MemoryStream();
-            await s.CopyToAsync(ms, huy);
-            var b = ms.ToArray();
-            if (b.Length < 2 || b[0] != 0x1F || b[1] != 0x8B) return b; // không nén (trình duyệt không có CompressionStream)
-            using var giai = new System.IO.Compression.GZipStream(new MemoryStream(b), System.IO.Compression.CompressionMode.Decompress);
-            using var ra = new MemoryStream();
-            var dem = new byte[81920];
-            int n;
-            while ((n = await giai.ReadAsync(dem, huy)) > 0)
-            {
-                if (ra.Length + n > CadGiaiNenToiDa) throw new InvalidOperationException("Bản vẽ quá lớn (tối đa 800 MB sau giải nén).");
-                ra.Write(dem, 0, n);
-            }
-            return ra.ToArray();
+            if (!DuocSuaCad()) return LoiCad("Bạn không có quyền sửa bản vẽ AutoCAD.");
+            if (IdToi() == 0) return LoiCad("Không xác định được người dùng, đăng nhập lại.");
+            if (OdaChuyenDoi.DuongDanExe(_config) == null) return LoiCad("Máy chủ chưa cài ODA File Converter.");
+            try { return Json(new { thanhCong = true, duLieu = new { ma = CadPhienDoi.Tao(IdToi()).Ma } }); }
+            catch (Exception ex) { return LoiCad(ex.Message); }
         }
 
-        /// <summary>Mở để sửa: DWG/DXF gốc → DXF do ODA viết lại (bộ xem đọc DXF này đủ dữ liệu để lưu ngược không mất gì).</summary>
-        [HttpPost("/ThietKeSoDo/AutoCad/DoiDxf")]
+        /// <summary>Nhận 1 phần: body là base64 (text/plain) của đoạn file; thuTu bắt đầu từ 0, gửi lại phần cũ thì bỏ qua.</summary>
+        [HttpPost("/ThietKeSoDo/AutoCad/Phien/{ma:guid}/Phan")]
         [ValidateAntiForgeryToken]
-        [RequestSizeLimit(CadGuiToiDa)]
-        [RequestFormLimits(MultipartBodyLengthLimit = CadGuiToiDa)]
-        public async Task<IActionResult> AutoCadDoiDxf(IFormFile? file, string? ten, CancellationToken huy)
+        [RequestSizeLimit(CadPhienDoi.PhanToiDa / 3 * 4 + 1024 * 1024)]
+        public async Task<IActionResult> AutoCadPhan(Guid ma, int thuTu, CancellationToken huy)
         {
-            if (!DuocSuaCad()) return Json(new { thanhCong = false, thongBao = "Bạn không có quyền sửa bản vẽ AutoCAD." });
+            if (!DuocSuaCad()) return LoiCad("Bạn không có quyền sửa bản vẽ AutoCAD.");
+            var p = PhienCua(ma);
+            if (p == null) return LoiCad(PhienMat);
+            try
+            {
+                using var doc = new StreamReader(Request.Body);
+                var b64 = await doc.ReadToEndAsync(huy);
+                var duLieu = Convert.FromBase64String(b64.Trim());
+                if (duLieu.Length == 0 || duLieu.Length > CadPhienDoi.PhanToiDa) return LoiCad("Phần dữ liệu không hợp lệ.");
+                await CadPhienDoi.NhanPhanAsync(p, thuTu, duLieu, huy);
+                return Json(new { thanhCong = true });
+            }
+            catch (FormatException) { return LoiCad("Phần dữ liệu không phải base64."); }
+            catch (Exception ex) { return LoiCad(ex.Message); }
+        }
+
+        /// <summary>Bắt đầu đổi nền. viec = DoiDxf (mở để sửa) | Luu (dinhDang = dwg | dxf theo file gốc).</summary>
+        [HttpPost("/ThietKeSoDo/AutoCad/Phien/{ma:guid}/Chay")]
+        [ValidateAntiForgeryToken]
+        public IActionResult AutoCadChay(Guid ma, string? viec, string? ten, string? dinhDang)
+        {
+            if (!DuocSuaCad()) return LoiCad("Bạn không có quyền sửa bản vẽ AutoCAD.");
+            var p = PhienCua(ma);
+            if (p == null) return LoiCad(PhienMat);
+            var exe = OdaChuyenDoi.DuongDanExe(_config);
+            if (exe == null) return LoiCad("Máy chủ chưa cài ODA File Converter.");
             var duoi = Path.GetExtension(ten ?? "").TrimStart('.').ToLowerInvariant();
-            if (duoi is not ("dwg" or "dxf")) return Json(new { thanhCong = false, thongBao = "Chỉ đổi được file .dwg / .dxf." });
-            if (file == null || file.Length == 0) return Json(new { thanhCong = false, thongBao = "Chưa có file." });
-            var exe = OdaChuyenDoi.DuongDanExe(_config);
-            if (exe == null) return Json(new { thanhCong = false, thongBao = "Máy chủ chưa cài ODA File Converter." });
-            try
-            {
-                var vao = await DocFileCadAsync(file, huy);
-                var dongHo = System.Diagnostics.Stopwatch.StartNew();
-                var dxf = await OdaChuyenDoi.SangDxfAsync(exe, vao, duoi, huy);
-                _logger.LogInformation("AutoCAD DoiDxf {Nguoi} \"{Ten}\" {Vao} → {Ra} byte, {Ms} ms", TenToi(), ten, vao.Length, dxf.Length, dongHo.ElapsedMilliseconds);
-                return File(dxf, "application/dxf");
-            }
-            catch (OperationCanceledException) when (huy.IsCancellationRequested) { return new EmptyResult(); }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "AutoCAD DoiDxf lỗi {Nguoi} \"{Ten}\"", TenToi(), ten);
-                return Json(new { thanhCong = false, thongBao = ex.Message });
-            }
+            var loaiRa = (dinhDang ?? "").Trim().ToUpperInvariant();
+            if (viec == "DoiDxf") { if (duoi is not ("dwg" or "dxf")) return LoiCad("Chỉ đổi được file .dwg / .dxf."); }
+            else if (viec == "Luu") { if (loaiRa is not ("DWG" or "DXF")) return LoiCad("Định dạng lưu phải là dwg hoặc dxf."); duoi = "dxf"; }
+            else return LoiCad("Việc không hợp lệ.");
+            try { CadPhienDoi.BatDau(p, exe, viec, duoi, loaiRa, _logger, TenToi(), Gon(ten, 260)); return Json(new { thanhCong = true }); }
+            catch (Exception ex) { return LoiCad(ex.Message); }
         }
 
-        /// <summary>
-        /// Lưu: DXF bộ xem xuất (trình duyệt đã sửa lỗi bộ ghi bằng cad-dxf-sua-loi.js) → ODA → file cùng định dạng
-        /// với file gốc (dinhDang = dwg | dxf). Trình duyệt tự ghi đè file gốc trên máy người dùng.
-        /// </summary>
-        [HttpPost("/ThietKeSoDo/AutoCad/Luu")]
-        [ValidateAntiForgeryToken]
-        [RequestSizeLimit(CadGuiToiDa)]
-        [RequestFormLimits(MultipartBodyLengthLimit = CadGuiToiDa)]
-        public async Task<IActionResult> AutoCadLuu(IFormFile? file, string? ten, string? dinhDang, CancellationToken huy)
+        [HttpGet("/ThietKeSoDo/AutoCad/Phien/{ma:guid}")]
+        public IActionResult AutoCadTrangThai(Guid ma)
         {
-            if (!DuocSuaCad()) return Json(new { thanhCong = false, thongBao = "Bạn không có quyền sửa bản vẽ AutoCAD." });
-            var loai = (dinhDang ?? "").Trim().ToUpperInvariant();
-            if (loai is not ("DWG" or "DXF")) return Json(new { thanhCong = false, thongBao = "Định dạng lưu phải là dwg hoặc dxf." });
-            if (file == null || file.Length == 0) return Json(new { thanhCong = false, thongBao = "Chưa có nội dung bản vẽ." });
-            var exe = OdaChuyenDoi.DuongDanExe(_config);
-            if (exe == null) return Json(new { thanhCong = false, thongBao = "Máy chủ chưa cài ODA File Converter." });
-            try
-            {
-                var dxf = await DocFileCadAsync(file, huy);
-                var dongHo = System.Diagnostics.Stopwatch.StartNew();
-                var kq = await OdaChuyenDoi.TuDxfAsync(exe, dxf, loai, huy);
-                _logger.LogInformation("AutoCAD Luu {Nguoi} \"{Ten}\" {Loai} {Vao} → {Ra} byte, {Ms} ms", TenToi(), ten, loai, dxf.Length, kq.Length, dongHo.ElapsedMilliseconds);
-                return File(kq, loai == "DWG" ? "application/acad" : "application/dxf");
-            }
-            catch (OperationCanceledException) when (huy.IsCancellationRequested) { return new EmptyResult(); }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "AutoCAD Luu lỗi {Nguoi} \"{Ten}\"", TenToi(), ten);
-                return Json(new { thanhCong = false, thongBao = ex.Message });
-            }
+            if (!DuocSuaCad()) return LoiCad("Bạn không có quyền sửa bản vẽ AutoCAD.");
+            var p = PhienCua(ma);
+            if (p == null) return LoiCad(PhienMat);
+            return Json(new { thanhCong = true, duLieu = new { trangThai = p.TrangThai, loi = p.Loi } });
+        }
+
+        /// <summary>Tải kết quả (đã nén gzip, gửi kèm Content-Encoding để trình duyệt tự giải) rồi xoá phiên.</summary>
+        [HttpGet("/ThietKeSoDo/AutoCad/Phien/{ma:guid}/KetQua")]
+        public IActionResult AutoCadKetQua(Guid ma)
+        {
+            if (!DuocSuaCad()) return LoiCad("Bạn không có quyền sửa bản vẽ AutoCAD.");
+            var p = PhienCua(ma);
+            if (p == null) return LoiCad(PhienMat);
+            if (p.TrangThai != "xong" || p.KetQua == null || !System.IO.File.Exists(p.KetQua)) return LoiCad("Bản vẽ chưa đổi xong.");
+            Response.Headers.ContentEncoding = "gzip";
+            Response.Headers.CacheControl = "no-store";
+            Response.Headers["X-Do-Dai-Goc"] = p.DoDaiGoc.ToString();
+            Response.OnCompleted(() => { CadPhienDoi.Xoa(p); return Task.CompletedTask; });
+            return PhysicalFile(p.KetQua, "application/octet-stream");
         }
 
         /// <summary>

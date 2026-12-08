@@ -390,3 +390,14 @@ body.tksd-ve-body { top: 0 !important; }
 .tksd-cad-nut-luu[hidden], #tksd-nut-ban-truoc-cad[hidden] { display: none; }
 .tksd-cad-nut-luu.co-thay-doi { background: var(--tksd-mau); border-color: var(--tksd-mau); color: #fff; }
 .tksd-cad-nut-luu:disabled { opacity: .6; cursor: wait; }
+
+/* Thanh % khi mở/lưu bản vẽ AutoCAD (nổi trên bộ xem, không chặn thao tác) */
+.tksd-cad-tien-do { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 30;
+    width: min(460px, calc(100% - 32px)); padding: 10px 14px; background: rgba(255,255,255,.96);
+    border: 1px solid #d0d7e2; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12); font-size: 13px; pointer-events: none; }
+.tksd-cad-tien-do[hidden] { display: none; }
+.tksd-cad-tien-do-chu { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; color: #334; }
+.tksd-cad-tien-do-buoc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tksd-cad-tien-do-so { color: #1a5fb4; font-variant-numeric: tabular-nums; }
+.tksd-cad-tien-do-ray { height: 8px; background: #e6ebf2; border-radius: 4px; overflow: hidden; }
+.tksd-cad-tien-do-thanh { height: 100%; width: 0; background: linear-gradient(90deg, #3584e4, #1a5fb4); border-radius: 4px; transition: width .25s ease; }

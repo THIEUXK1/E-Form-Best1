@@ -14,7 +14,7 @@
     <title>AutoCAD - Thiết kế sơ đồ</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23c4161c'/%3E%3Cpath d='M6 18L12 5l6 13M8.6 13h6.8' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612081600">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612081800">
     <script src="~/js/google-translate-init.js?v=2"></script>
     <script async src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </head>
@@ -63,6 +63,11 @@
     <div class="tksd-vung-ve" id="tksd-vung-cad">
         @* Bộ xem CAD vẽ vào đây (canvas + thanh công cụ của bộ xem); translate="no" để Google Translate không đụng vào *@
         <div class="tksd-cad-khung" id="tksd-cad-khung" translate="no"></div>
+        @* Thanh % khi mở/lưu: gửi lên máy chủ → đổi định dạng → tải về → bộ xem đọc *@
+        <div class="tksd-cad-tien-do" id="tksd-cad-tien-do" hidden>
+            <div class="tksd-cad-tien-do-chu"><span class="tksd-cad-tien-do-buoc"></span><b class="tksd-cad-tien-do-so">0%</b></div>
+            <div class="tksd-cad-tien-do-ray"><div class="tksd-cad-tien-do-thanh"></div></div>
+        </div>
 
         @if (duocSua)
         {
@@ -126,6 +131,6 @@
     {
         <script src="~/js/cad-dxf-sua-loi.js?v=3"></script>
     }
-    <script src="~/js/thiet-ke-so-do-autocad.js?v=12" data-goc="/cad-viewer/" data-duoc-sua="@(duocSua ? "1" : "0")"></script>
+    <script src="~/js/thiet-ke-so-do-autocad.js?v=14" data-goc="/cad-viewer/" data-duoc-sua="@(duocSua ? "1" : "0")"></script>
 </body>
 </html>
