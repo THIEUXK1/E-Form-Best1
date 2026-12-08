@@ -40,11 +40,58 @@
         return (localStorage.getItem('siteLangGlobal') || 'vi') === 'zh-CN' ? 'zh' : 'en';
     }
 
+    // Lý do mở hỏng thật của thư viện: openDocument chỉ trả false, chi tiết phát qua eventBus "failed-to-open-file".
+    // eventBus là export "d" của chunk-LMNW7GZI.js — cùng URL với cad-xem.js import nên là cùng một thể hiện module.
+    var loiMoGanNhat = '';
+    function ngheLoiMo() {
+        return import(goc + 'chunk-LMNW7GZI.js')
+            .then(function (m) {
+                if (m && m.d && m.d.on) m.d.on('failed-to-open-file', function (e) {
+                    loiMoGanNhat = (e && (e.errorMessage || e.errorCode)) || '';
+                });
+            })
+            .catch(function () { /* không nghe được thì chỉ mất chi tiết lỗi, vẫn mở được bản vẽ */ });
+    }
+
+    // Đọc 6 byte đầu file DWG ("AC1032"…) để báo đúng nguyên nhân: phiên bản lạ hay file không phải DWG thật
+    // (file bị phần mềm mã hoá tài liệu bọc lại thì header không còn "AC").
+    var TEN_PHIEN_BAN = {
+        AC1009: 'R11/R12', AC1012: 'R13', AC1014: 'R14', AC1015: 'AutoCAD 2000', AC1018: 'AutoCAD 2004',
+        AC1021: 'AutoCAD 2007', AC1024: 'AutoCAD 2010', AC1027: 'AutoCAD 2013', AC1032: 'AutoCAD 2018'
+    };
+    function docPhienBanDwg(file) {
+        if (!/\.dwg$/i.test(file.name)) return Promise.resolve(null);
+        return file.slice(0, 6).arrayBuffer().then(function (b) {
+            var ma = String.fromCharCode.apply(null, new Uint8Array(b));
+            if (!/^AC\d{4}$/.test(ma)) return { ma: '', ten: '' };
+            return { ma: ma, ten: TEN_PHIEN_BAN[ma] || '' };
+        }).catch(function () { return null; });
+    }
+
+    function lyDoMoHong(file) {
+        return docPhienBanDwg(file).then(function (pb) {
+            if (pb && !pb.ma) {
+                return 'File không có header DWG hợp lệ — thường do file bị phần mềm mã hoá tài liệu bọc lại '
+                    + '(chỉ mở được trên máy đã cài phần mềm đó) hoặc file tải về bị lỗi. Hãy lấy bản gốc chưa mã hoá, '
+                    + 'hoặc mở bằng AutoCAD rồi Save As .dxf.';
+            }
+            var chu = 'File hỏng hoặc phiên bản DWG chưa hỗ trợ';
+            if (pb) chu += ' (file ' + pb.ma + (pb.ten ? ' = ' + pb.ten : '') + ')';
+            if (loiMoGanNhat) chu += ' — chi tiết: ' + loiMoGanNhat;
+            if (pb && pb.ma === 'AC1021') chu += '. Định dạng 2007 bộ đọc hỗ trợ kém: mở bằng AutoCAD, Save As 2013/2018 hoặc .dxf';
+            else chu += '. Thử mở bằng AutoCAD rồi Save As .dxf hoặc DWG 2018';
+            return chu + '.';
+        });
+    }
+
     function napBoXem() {
         if (!boXem) {
             boXem = import(goc + 'cad-xem.js?v=2')
                 .then(function () {
                     if (!window.CadXem) throw new Error('Không nạp được bộ xem CAD.');
+                    return ngheLoiMo();
+                })
+                .then(function () {
                     return window.CadXem.khoiTao(khung, { goc: goc, locale: ngonNguBoXem() });
                 })
                 .then(function () { return window.CadXem; })
@@ -108,11 +155,12 @@
             .then(function (cad) {
                 if (lan !== lanMo) return;
                 baoTrangThai('Đang đọc bản vẽ...', 'dang');
+                loiMoGanNhat = '';
                 return cad.mo(file);
             })
             .then(function (ok) {
                 if (lan !== lanMo) return;
-                if (ok === false) throw new Error('File hỏng hoặc phiên bản DWG chưa hỗ trợ.');
+                if (ok === false) return lyDoMoHong(file).then(function (chu) { throw new Error(chu); });
                 baoTrangThai('Chỉ xem · bản vẽ đọc trên máy bạn, không lưu lên máy chủ', 'tot');
                 if (laMoLai) return;
                 // Mở được mới lưu lại, để F5 vẫn mở đúng bản vẽ này; không lưu được (hết quota) thì chỉ báo, vẫn xem bình thường
