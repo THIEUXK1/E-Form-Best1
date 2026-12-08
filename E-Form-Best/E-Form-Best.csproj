@@ -33,5 +33,7 @@
 
 	<ItemGroup>
 		<Folder Include="wwwroot\FileIT\" />
+		<!-- PDF hướng dẫn để ngoài wwwroot (tải qua /HuongDanIT/{IT|HR}, bắt đăng nhập) nhưng vẫn phải theo bản publish -->
+		<Content Include="HuongDanIT\**" CopyToPublishDirectory="PreserveNewest" />
 	</ItemGroup>
 </Project>

@@ -51,8 +51,29 @@ namespace E_Form_Best.Areas.AdminForm.Controllers
             return duongDan.StartsWith(tienTo, StringComparison.OrdinalIgnoreCase) ? duongDan : null;
         }
 
+        /// <summary>
+        /// Tải PDF hướng dẫn sử dụng. File để ngoài wwwroot vì UseStaticFiles chạy trước bước xác thực
+        /// → để trong wwwroot thì ai chưa đăng nhập cũng tải được. Ở đây FallbackPolicy bắt đăng nhập.
+        /// Chỉ nhận khoá cố định (IT/HR), không nhận tên file từ URL để khỏi lọt đường dẫn.
+        /// </summary>
+        [HttpGet("/HuongDanIT/{loai}")]
+        [Authorize]
+        public IActionResult HuongDan(string loai, [FromServices] IWebHostEnvironment moiTruong)
+        {
+            string? tenFile = loai?.ToUpperInvariant() switch
+            {
+                "IT" => "Hướng dẫn user sử dụng hệ thông E-Form IT.pdf",
+                "HR" => "Hướng dẫn user sử dụng hệ thông E-Form HR.pdf",
+                _ => null
+            };
+            if (tenFile == null) return NotFound();
+            var duongDan = Path.Combine(moiTruong.ContentRootPath, "HuongDanIT", tenFile);
+            if (!System.IO.File.Exists(duongDan)) return NotFound();
+            return PhysicalFile(duongDan, "application/pdf", tenFile);
+        }
+
         #region MenuA
-        [HttpGet("/")]      // Trang chủ trỏ thẳng vào đây, không qua redirect trung gian
+        [HttpGet("/")]     // Trang chủ trỏ thẳng vào đây, không qua redirect trung gian
         [HttpGet("/MenuA")] // Hoặc đường dẫn tương ứng của bạn
         [Authorize]
         public async Task<IActionResult> MenuA()

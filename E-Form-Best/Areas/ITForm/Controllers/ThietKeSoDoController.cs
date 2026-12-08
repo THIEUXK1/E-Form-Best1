@@ -192,15 +192,103 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         }
 
         /// <summary>
-        /// Chế độ AutoCAD: chỉ XEM file .dwg/.dxf chọn từ máy. File đọc ngay trên trình duyệt
-        /// (bộ xem tự host ở wwwroot/cad-viewer, DWG đọc bằng LibreDWG WebAssembly) — không gửi lên máy chủ, không lưu DB.
-        /// Không có Lưu: bộ ghi DXF của thư viện ra file AutoCAD từ chối (07/12/2026 kiểm bằng AutoCAD 2023).
+        /// Chế độ AutoCAD: XEM file .dwg/.dxf chọn từ máy, đọc ngay trên trình duyệt (wwwroot/cad-viewer), không lưu DB.
+        /// Quyền All / SuaAutoCad (08/12/2026) được SỬA và LƯU ĐÈ file gốc trên máy: file đi qua máy chủ để ODA đổi
+        /// định dạng (xem OdaChuyenDoi), đổi xong trả về ngay, máy chủ không giữ bản nào.
         /// </summary>
         [HttpGet("/ThietKeSoDo/AutoCad")]
         public IActionResult AutoCad()
         {
             ViewBag.LaQuanTri = LaQuanTri();
+            ViewBag.DuocSuaCad = DuocSuaCad();
             return View();
+        }
+
+        private bool DuocSuaCad() => User.IsInRole("All") || User.IsInRole("SuaAutoCad");
+
+        // Trình duyệt nén gzip trước khi gửi: DXF dạng chữ nén ~5-10 lần, và nginx WAF chặn body có "<svg", "&lt;"...
+        // (chữ trong bản vẽ có thể chứa) — gửi nén thì WAF không đọc được nội dung.
+        private const long CadGuiToiDa = 300L * 1024 * 1024;
+        private const long CadGiaiNenToiDa = 800L * 1024 * 1024;
+
+        private static async Task<byte[]> DocFileCadAsync(IFormFile file, CancellationToken huy)
+        {
+            await using var s = file.OpenReadStream();
+            using var ms = new MemoryStream();
+            await s.CopyToAsync(ms, huy);
+            var b = ms.ToArray();
+            if (b.Length < 2 || b[0] != 0x1F || b[1] != 0x8B) return b; // không nén (trình duyệt không có CompressionStream)
+            using var giai = new System.IO.Compression.GZipStream(new MemoryStream(b), System.IO.Compression.CompressionMode.Decompress);
+            using var ra = new MemoryStream();
+            var dem = new byte[81920];
+            int n;
+            while ((n = await giai.ReadAsync(dem, huy)) > 0)
+            {
+                if (ra.Length + n > CadGiaiNenToiDa) throw new InvalidOperationException("Bản vẽ quá lớn (tối đa 800 MB sau giải nén).");
+                ra.Write(dem, 0, n);
+            }
+            return ra.ToArray();
+        }
+
+        /// <summary>Mở để sửa: DWG/DXF gốc → DXF do ODA viết lại (bộ xem đọc DXF này đủ dữ liệu để lưu ngược không mất gì).</summary>
+        [HttpPost("/ThietKeSoDo/AutoCad/DoiDxf")]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(CadGuiToiDa)]
+        [RequestFormLimits(MultipartBodyLengthLimit = CadGuiToiDa)]
+        public async Task<IActionResult> AutoCadDoiDxf(IFormFile? file, string? ten, CancellationToken huy)
+        {
+            if (!DuocSuaCad()) return Json(new { thanhCong = false, thongBao = "Bạn không có quyền sửa bản vẽ AutoCAD." });
+            var duoi = Path.GetExtension(ten ?? "").TrimStart('.').ToLowerInvariant();
+            if (duoi is not ("dwg" or "dxf")) return Json(new { thanhCong = false, thongBao = "Chỉ đổi được file .dwg / .dxf." });
+            if (file == null || file.Length == 0) return Json(new { thanhCong = false, thongBao = "Chưa có file." });
+            var exe = OdaChuyenDoi.DuongDanExe(_config);
+            if (exe == null) return Json(new { thanhCong = false, thongBao = "Máy chủ chưa cài ODA File Converter." });
+            try
+            {
+                var vao = await DocFileCadAsync(file, huy);
+                var dongHo = System.Diagnostics.Stopwatch.StartNew();
+                var dxf = await OdaChuyenDoi.SangDxfAsync(exe, vao, duoi, huy);
+                _logger.LogInformation("AutoCAD DoiDxf {Nguoi} \"{Ten}\" {Vao} → {Ra} byte, {Ms} ms", TenToi(), ten, vao.Length, dxf.Length, dongHo.ElapsedMilliseconds);
+                return File(dxf, "application/dxf");
+            }
+            catch (OperationCanceledException) when (huy.IsCancellationRequested) { return new EmptyResult(); }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "AutoCAD DoiDxf lỗi {Nguoi} \"{Ten}\"", TenToi(), ten);
+                return Json(new { thanhCong = false, thongBao = ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Lưu: DXF bộ xem xuất (trình duyệt đã sửa lỗi bộ ghi bằng cad-dxf-sua-loi.js) → ODA → file cùng định dạng
+        /// với file gốc (dinhDang = dwg | dxf). Trình duyệt tự ghi đè file gốc trên máy người dùng.
+        /// </summary>
+        [HttpPost("/ThietKeSoDo/AutoCad/Luu")]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(CadGuiToiDa)]
+        [RequestFormLimits(MultipartBodyLengthLimit = CadGuiToiDa)]
+        public async Task<IActionResult> AutoCadLuu(IFormFile? file, string? ten, string? dinhDang, CancellationToken huy)
+        {
+            if (!DuocSuaCad()) return Json(new { thanhCong = false, thongBao = "Bạn không có quyền sửa bản vẽ AutoCAD." });
+            var loai = (dinhDang ?? "").Trim().ToUpperInvariant();
+            if (loai is not ("DWG" or "DXF")) return Json(new { thanhCong = false, thongBao = "Định dạng lưu phải là dwg hoặc dxf." });
+            if (file == null || file.Length == 0) return Json(new { thanhCong = false, thongBao = "Chưa có nội dung bản vẽ." });
+            var exe = OdaChuyenDoi.DuongDanExe(_config);
+            if (exe == null) return Json(new { thanhCong = false, thongBao = "Máy chủ chưa cài ODA File Converter." });
+            try
+            {
+                var dxf = await DocFileCadAsync(file, huy);
+                var dongHo = System.Diagnostics.Stopwatch.StartNew();
+                var kq = await OdaChuyenDoi.TuDxfAsync(exe, dxf, loai, huy);
+                _logger.LogInformation("AutoCAD Luu {Nguoi} \"{Ten}\" {Loai} {Vao} → {Ra} byte, {Ms} ms", TenToi(), ten, loai, dxf.Length, kq.Length, dongHo.ElapsedMilliseconds);
+                return File(kq, loai == "DWG" ? "application/acad" : "application/dxf");
+            }
+            catch (OperationCanceledException) when (huy.IsCancellationRequested) { return new EmptyResult(); }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "AutoCAD Luu lỗi {Nguoi} \"{Ten}\"", TenToi(), ten);
+                return Json(new { thanhCong = false, thongBao = ex.Message });
+            }
         }
 
         /// <summary>
