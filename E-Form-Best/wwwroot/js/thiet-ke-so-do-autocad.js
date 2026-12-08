@@ -206,7 +206,9 @@
     // Gửi theo phiên nhiều bước (08/12/2026, đo trên e-form thật): nginx trả 413 với body từ ~30 MB, WAF trả 403 với body
     // nhị phân thô ~1 MB, ODA đổi bản vẽ lớn lâu hơn thời gian chờ của nginx → chia phần ~3 MB gửi dạng base64 (WAF không
     // chặn), máy chủ đổi nền, trình duyệt hỏi trạng thái rồi tải kết quả (gzip, trình duyệt tự giải).
-    var PHAN = 3 * 1024 * 1024;
+    // Đo lại sau deploy 08/12/2026: nginx còn chặn (403) mọi POST text/plain và mọi body từ ~1 MB → gửi form d=base64url,
+    // 384 KB/phần (body ~512 KB, đã thử lọt).
+    var PHAN = 384 * 1024;
     var GOC_API = '/ThietKeSoDo/AutoCad/Phien';
 
     function docJson(res) {
@@ -227,7 +229,8 @@
     function sangBase64(blob) {
         return new Promise(function (ok, loi) {
             var r = new FileReader();
-            r.onload = function () { var s = String(r.result); ok(s.slice(s.indexOf(',') + 1)); };
+            // base64url: dấu + của base64 thường bị đọc thành khoảng trắng khi máy chủ giải form
+            r.onload = function () { var s = String(r.result); ok(s.slice(s.indexOf(',') + 1).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')); };
             r.onerror = function () { loi(r.error); };
             r.readAsDataURL(blob);
         });
@@ -243,7 +246,7 @@
         if (i >= soPhan) return Promise.resolve();
         baoTienDo('Đang gửi bản vẽ lên máy chủ (' + (i + 1) + '/' + soPhan + ')...', 0.02 + 0.48 * i / soPhan);
         return sangBase64(goi.slice(i * PHAN, (i + 1) * PHAN))
-            .then(function (b64) { return postJson(GOC_API + '/' + ma + '/Phan?thuTu=' + i, b64, 'text/plain'); })
+            .then(function (b64) { return postJson(GOC_API + '/' + ma + '/Phan?thuTu=' + i, 'd=' + b64, 'application/x-www-form-urlencoded'); })
             .then(function () { return guiPhan(ma, goi, i + 1, soPhan, baoTienDo, 0); },
                 function (e) {
                     // Lỗi mạng (không phải máy chủ từ chối) → thử lại phần đó tối đa 2 lần; máy chủ bỏ qua phần đã nhận
@@ -270,19 +273,19 @@
     // Đọc thân phản hồi từng khúc để báo %: trình duyệt tự giải gzip nên đếm byte đã giải, so với X-Do-Dai-Goc (kích thước trước nén)
     function taiCoTienDo(res, baoTyLe) {
         var tong = Number(res.headers.get('X-Do-Dai-Goc')) || 0;
-        if (!tong || !res.body || !res.body.getReader) return res.blob();
-        var doc = res.body.getReader(), cacKhuc = [], daNhan = 0, lanBao = 0;
-        function buoc() {
-            return doc.read().then(function (r) {
-                if (r.done) { baoTyLe(1); return new Blob(cacKhuc); }
-                cacKhuc.push(r.value);
-                daNhan += r.value.byteLength;
+        if (!tong || !res.body || typeof window.TransformStream !== 'function') return res.blob();
+        // Chỉ đếm byte khi dữ liệu chảy qua, để trình duyệt tự dựng Blob. Không gom từng khúc vào mảng rồi new Blob(mảng):
+        // bản vẽ vài trăm MB thành hàng nghìn khúc → Chrome giết tab (RESULT_CODE_KILLED_BAD_MESSAGE, gặp 08/12/2026).
+        var daNhan = 0, lanBao = 0;
+        var dem = new TransformStream({
+            transform: function (khuc, dieuKhien) {
+                daNhan += khuc.byteLength;
                 var bay = Date.now();
                 if (bay - lanBao > 150) { lanBao = bay; baoTyLe(Math.min(1, daNhan / tong)); }
-                return buoc();
-            });
-        }
-        return buoc();
+                dieuKhien.enqueue(khuc);
+            }
+        });
+        return new Response(res.body.pipeThrough(dem)).blob().then(function (b) { baoTyLe(1); return b; });
     }
 
     // viec: 'DoiDxf' (mở để sửa) | 'Luu'; thamSo: { ten, dinhDang }; baoTienDo(chữ, tỷ lệ 0-1). Trả Blob kết quả.

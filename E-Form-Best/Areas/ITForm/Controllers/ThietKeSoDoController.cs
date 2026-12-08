@@ -207,7 +207,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         private bool DuocSuaCad() => User.IsInRole("All") || User.IsInRole("SuaAutoCad");
 
         // Sửa/Lưu AutoCAD đổi định dạng qua phiên nhiều bước (xem CadPhienDoi: nginx chặn body lớn, WAF chặn nhị phân,
-        // ODA chạy lâu hơn thời gian chờ của nginx): Phien → Phan (base64, ~3 MB/phần) → Chay → hỏi trạng thái → KetQua.
+        // ODA chạy lâu hơn thời gian chờ của nginx): Phien → Phan (form d=base64url, 384 KB/phần) → Chay → hỏi trạng thái → KetQua.
         private IActionResult LoiCad(string s) => Json(new { thanhCong = false, thongBao = s });
 
         private CadPhienDoi.Phien? PhienCua(Guid ma) => CadPhienDoi.Lay(ma, IdToi());
@@ -224,7 +224,9 @@ namespace E_Form_Best.Areas.ITForm.Controllers
             catch (Exception ex) { return LoiCad(ex.Message); }
         }
 
-        /// <summary>Nhận 1 phần: body là base64 (text/plain) của đoạn file; thuTu bắt đầu từ 0, gửi lại phần cũ thì bỏ qua.</summary>
+        /// <summary>Nhận 1 phần: form d = base64url của đoạn file; thuTu bắt đầu từ 0, gửi lại phần cũ thì bỏ qua.
+        /// Vì sao form base64url (đo trên e-form 08/12/2026): nginx trả 403 mọi POST text/plain và mọi body từ ~1 MB;
+        /// form/JSON ≤ 512 KB thì qua. base64url để dấu + của base64 không bị đọc thành khoảng trắng khi giải form.</summary>
         [HttpPost("/ThietKeSoDo/AutoCad/Phien/{ma:guid}/Phan")]
         [ValidateAntiForgeryToken]
         [RequestSizeLimit(CadPhienDoi.PhanToiDa / 3 * 4 + 1024 * 1024)]
@@ -235,9 +237,10 @@ namespace E_Form_Best.Areas.ITForm.Controllers
             if (p == null) return LoiCad(PhienMat);
             try
             {
-                using var doc = new StreamReader(Request.Body);
-                var b64 = await doc.ReadToEndAsync(huy);
-                var duLieu = Convert.FromBase64String(b64.Trim());
+                var form = await Request.ReadFormAsync(huy);
+                var b64 = form["d"].ToString().Trim().Replace('-', '+').Replace('_', '/');
+                b64 = b64.PadRight(b64.Length + (4 - b64.Length % 4) % 4, '=');
+                var duLieu = Convert.FromBase64String(b64);
                 if (duLieu.Length == 0 || duLieu.Length > CadPhienDoi.PhanToiDa) return LoiCad("Phần dữ liệu không hợp lệ.");
                 await CadPhienDoi.NhanPhanAsync(p, thuTu, duLieu, huy);
                 return Json(new { thanhCong = true });
