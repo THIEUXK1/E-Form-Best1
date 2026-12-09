@@ -26,7 +26,8 @@ namespace E_Form_Best.Areas.ITForm.Services
             public string ThuMuc { get; init; } = "";
             public DateTime TaoLuc { get; init; }
             public long SoByte { get; set; }
-            public int PhanTiep { get; set; }
+            // thuTu → (vị trí byte, độ dài): trình duyệt gửi nhiều phần song song (09/12/2026) nên phần đến lệch thứ tự
+            public readonly Dictionary<int, (long ViTri, int DoDai)> DaNhan = new();
             public string TrangThai { get; set; } = "nhan";   // nhan → dang → xong | loi
             public string? Loi { get; set; }
             public long DoDaiGoc { get; set; }                // kích thước kết quả trước nén — trình duyệt tính % khi tải về
@@ -55,19 +56,41 @@ namespace E_Form_Best.Areas.ITForm.Services
             DsPhien.TryGetValue(ma, out var p) && p.IdNguoiDung == idNguoiDung ? p : null;
 
         /// <summary>Ghi nối 1 phần. Gửi lại phần đã nhận (mạng chập chờn, trình duyệt thử lại) thì bỏ qua, không ghi trùng.</summary>
-        public static async Task NhanPhanAsync(Phien p, int thuTu, byte[] duLieu, CancellationToken huy)
+        /// Phần ghi đúng vị trí byte trình duyệt báo (viTri), nên các phần gửi song song đến lệch thứ tự vẫn ghép đúng.
+        public static async Task NhanPhanAsync(Phien p, int thuTu, long viTri, byte[] duLieu, CancellationToken huy)
         {
+            if (thuTu < 0 || viTri < 0 || viTri + duLieu.Length > TongToiDa)
+                throw new InvalidOperationException("Bản vẽ quá lớn (tối đa 400 MB sau khi nén).");
             await p.Khoa.WaitAsync(huy);
             try
             {
                 if (p.TrangThai != "nhan") throw new InvalidOperationException("Phiên đã bắt đầu đổi, không nhận thêm dữ liệu.");
-                if (thuTu < p.PhanTiep) return;
-                if (thuTu > p.PhanTiep) throw new InvalidOperationException($"Thiếu phần {p.PhanTiep} trước phần {thuTu}.");
-                if (p.SoByte + duLieu.Length > TongToiDa) throw new InvalidOperationException("Bản vẽ quá lớn (tối đa 400 MB sau khi nén).");
-                await using (var f = new FileStream(p.FileVao, FileMode.Append, FileAccess.Write, FileShare.None))
+                if (p.DaNhan.ContainsKey(thuTu)) return;
+                await using (var f = new FileStream(p.FileVao, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+                {
+                    f.Seek(viTri, SeekOrigin.Begin);
                     await f.WriteAsync(duLieu, huy);
+                }
+                p.DaNhan[thuTu] = (viTri, duLieu.Length);
                 p.SoByte += duLieu.Length;
-                p.PhanTiep++;
+            }
+            finally { p.Khoa.Release(); }
+        }
+
+        /// <summary>Đủ phần 0..soPhan-1 và nối liền nhau (không hở, không chồng) thì mới cho đổi — thiếu phần là file hỏng.</summary>
+        public static bool DuPhan(Phien p, int soPhan)
+        {
+            p.Khoa.Wait(); // cùng khoá với NhanPhanAsync: không đọc DaNhan khi phần khác đang ghi
+            try
+            {
+                if (soPhan <= 0 || p.DaNhan.Count != soPhan) return false;
+                long cuoi = 0;
+                for (var i = 0; i < soPhan; i++)
+                {
+                    if (!p.DaNhan.TryGetValue(i, out var ph) || ph.ViTri != cuoi) return false;
+                    cuoi += ph.DoDai;
+                }
+                return cuoi == p.SoByte;
             }
             finally { p.Khoa.Release(); }
         }

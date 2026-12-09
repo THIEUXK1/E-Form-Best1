@@ -230,7 +230,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         [HttpPost("/ThietKeSoDo/AutoCad/Phien/{ma:guid}/Phan")]
         [ValidateAntiForgeryToken]
         [RequestSizeLimit(CadPhienDoi.PhanToiDa / 3 * 4 + 1024 * 1024)]
-        public async Task<IActionResult> AutoCadPhan(Guid ma, int thuTu, CancellationToken huy)
+        public async Task<IActionResult> AutoCadPhan(Guid ma, int thuTu, long viTri, CancellationToken huy)
         {
             if (!DuocSuaCad()) return LoiCad("Bạn không có quyền sửa bản vẽ AutoCAD.");
             var p = PhienCua(ma);
@@ -242,7 +242,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
                 b64 = b64.PadRight(b64.Length + (4 - b64.Length % 4) % 4, '=');
                 var duLieu = Convert.FromBase64String(b64);
                 if (duLieu.Length == 0 || duLieu.Length > CadPhienDoi.PhanToiDa) return LoiCad("Phần dữ liệu không hợp lệ.");
-                await CadPhienDoi.NhanPhanAsync(p, thuTu, duLieu, huy);
+                await CadPhienDoi.NhanPhanAsync(p, thuTu, viTri, duLieu, huy);
                 return Json(new { thanhCong = true });
             }
             catch (FormatException) { return LoiCad("Phần dữ liệu không phải base64."); }
@@ -252,11 +252,12 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         /// <summary>Bắt đầu đổi nền. viec = DoiDxf (mở để sửa) | Luu (dinhDang = dwg | dxf theo file gốc).</summary>
         [HttpPost("/ThietKeSoDo/AutoCad/Phien/{ma:guid}/Chay")]
         [ValidateAntiForgeryToken]
-        public IActionResult AutoCadChay(Guid ma, string? viec, string? ten, string? dinhDang)
+        public IActionResult AutoCadChay(Guid ma, string? viec, string? ten, string? dinhDang, int soPhan)
         {
             if (!DuocSuaCad()) return LoiCad("Bạn không có quyền sửa bản vẽ AutoCAD.");
             var p = PhienCua(ma);
             if (p == null) return LoiCad(PhienMat);
+            if (!CadPhienDoi.DuPhan(p, soPhan)) return LoiCad("Máy chủ nhận thiếu phần bản vẽ — thử lại.");
             var exe = OdaChuyenDoi.DuongDanExe(_config);
             if (exe == null) return LoiCad("Máy chủ chưa cài ODA File Converter.");
             var duoi = Path.GetExtension(ten ?? "").TrimStart('.').ToLowerInvariant();

@@ -51,6 +51,7 @@
             @if (duocSua)
             {
                 <button type="button" class="tksd-nut-nhat" id="tksd-nut-ban-truoc-cad" title="Tải bản file trước lần lưu đầu tiên (giữ trong trình duyệt)" hidden><i class="fa fa-history"></i> Bản trước khi lưu</button>
+                <button type="button" class="tksd-nut-nhat tksd-cad-nut-luu" id="tksd-nut-chuyen-sua-cad" title="Máy chủ đã chuẩn bị xong — mở lại bản vẽ ở chế độ sửa (khung nhìn về mặc định)" hidden><i class="fa fa-pencil"></i> Chuyển sang sửa</button>
                 <button type="button" class="tksd-nut-nhat tksd-cad-nut-luu" id="tksd-nut-luu-cad" hidden><i class="fa fa-floppy-o"></i> <span>Lưu</span></button>
             }
             <button type="button" class="tksd-nut-nhat" id="tksd-nut-mo"><i class="fa fa-folder-open-o"></i> Mở</button>
@@ -131,6 +132,6 @@
     {
         <script src="~/js/cad-dxf-sua-loi.js?v=3"></script>
     }
-    <script src="~/js/thiet-ke-so-do-autocad.js?v=16" data-goc="/cad-viewer/" data-duoc-sua="@(duocSua ? "1" : "0")"></script>
+    <script src="~/js/thiet-ke-so-do-autocad.js?v=19" data-goc="/cad-viewer/" data-duoc-sua="@(duocSua ? "1" : "0")"></script>
 </body>
 </html>

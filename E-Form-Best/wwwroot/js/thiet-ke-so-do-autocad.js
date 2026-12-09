@@ -30,6 +30,8 @@
     var nutDong = document.getElementById('tksd-nut-dong-cad');
     var nutLuu = document.getElementById('tksd-nut-luu-cad');
     var nutBanTruoc = document.getElementById('tksd-nut-ban-truoc-cad');
+    var nutChuyenSua = document.getElementById('tksd-nut-chuyen-sua-cad');
+    var chuyenSuaCho = null; // hàm chuyển sang sửa khi máy chủ đã đổi xong bản DXF; null = chưa sẵn sàng / không còn
     var thanhSua = document.getElementById('tksd-cad-sua');
     var nhanCheDo = document.getElementById('tksd-nhan-che-do-cad');
     var oTienDo = document.getElementById('tksd-cad-tien-do');
@@ -104,6 +106,10 @@
             : 'Lưu thành ' + tenFile + ' — chọn nơi lưu (Ctrl+S)';
         thanhSua.hidden = !hien;
         nutBanTruoc.hidden = !(hien && daGiuBanTruoc);
+        if (nutChuyenSua) {
+            nutChuyenSua.hidden = !(chuyenSuaCho && khung.dataset.daMo && !dangSua);
+            nutChuyenSua.disabled = dangMo || dangLuu;
+        }
         if (nhanCheDo) nhanCheDo.innerHTML = hien ? '<i class="fa fa-pencil"></i> Sửa' : '<i class="fa fa-eye"></i> Chỉ xem';
     }
 
@@ -242,21 +248,40 @@
         return fetch(url, { method: 'POST', body: body, headers: h }).then(docJson);
     }
 
-    function guiPhan(ma, goi, i, soPhan, baoTienDo, lanThu) {
-        if (i >= soPhan) return Promise.resolve();
-        baoTienDo('Đang gửi bản vẽ lên máy chủ (' + (i + 1) + '/' + soPhan + ')...', 0.02 + 0.48 * i / soPhan);
+    function guiMotPhan(ma, goi, i, lanThu) {
         return sangBase64(goi.slice(i * PHAN, (i + 1) * PHAN))
-            .then(function (b64) { return postJson(GOC_API + '/' + ma + '/Phan?thuTu=' + i, 'd=' + b64, 'application/x-www-form-urlencoded'); })
-            .then(function () { return guiPhan(ma, goi, i + 1, soPhan, baoTienDo, 0); },
-                function (e) {
-                    // Lỗi mạng (không phải máy chủ từ chối) → thử lại phần đó tối đa 2 lần; máy chủ bỏ qua phần đã nhận
-                    if (e && !e.mayChu && (lanThu || 0) < 2) return guiPhan(ma, goi, i, soPhan, baoTienDo, (lanThu || 0) + 1);
-                    throw e;
-                });
+            .then(function (b64) { return postJson(GOC_API + '/' + ma + '/Phan?thuTu=' + i + '&viTri=' + (i * PHAN), 'd=' + b64, 'application/x-www-form-urlencoded'); })
+            .catch(function (e) {
+                // Lỗi mạng (không phải máy chủ từ chối) → thử lại phần đó tối đa 2 lần; máy chủ bỏ qua phần đã nhận
+                if (e && !e.mayChu && (lanThu || 0) < 2) return guiMotPhan(ma, goi, i, (lanThu || 0) + 1);
+                throw e;
+            });
     }
 
+    // Gửi LUONG_GUI phần cùng lúc (09/12/2026): gửi lần lượt thì mỗi phần 384 KB chờ trọn một vòng qua nginx,
+    // bản vẽ 40 MB ~100 vòng nối đuôi. Máy chủ ghi theo vị trí byte nên phần đến lệch thứ tự vẫn ghép đúng.
+    var LUONG_GUI = 4;
+    function guiPhan(ma, goi, soPhan, baoTienDo) {
+        var tiep = 0, xong = 0, loi = null;
+        function chay() {
+            if (loi || tiep >= soPhan) return Promise.resolve();
+            var i = tiep++;
+            return guiMotPhan(ma, goi, i, 0).then(function () {
+                xong++;
+                baoTienDo('Đang gửi bản vẽ lên máy chủ (' + xong + '/' + soPhan + ')...', 0.02 + 0.48 * xong / soPhan);
+                return chay();
+            }, function (e) { loi = loi || e; });
+        }
+        baoTienDo('Đang gửi bản vẽ lên máy chủ (0/' + soPhan + ')...', 0.02);
+        var luong = [];
+        for (var k = 0; k < Math.min(LUONG_GUI, soPhan); k++) luong.push(chay());
+        return Promise.all(luong).then(function () { if (loi) throw loi; });
+    }
+
+    // Hỏi trạng thái dày lúc đầu (bản vẽ nhỏ ODA đổi ~1 giây), thưa dần tới 1,5 giây cho bản vẽ lớn
     function choXong(ma, batDau, baoTienDo) {
-        return new Promise(function (ok) { setTimeout(ok, 1500); })
+        var cho = Math.min(1500, 300 + (Date.now() - batDau) / 10);
+        return new Promise(function (ok) { setTimeout(ok, cho); })
             .then(function () { return fetch(GOC_API + '/' + ma, { headers: { 'Accept': 'application/json' } }).then(docJson); })
             .then(function (j) {
                 var tt = j.duLieu && j.duLieu.trangThai;
@@ -291,17 +316,19 @@
     // viec: 'DoiDxf' (mở để sửa) | 'Luu'; thamSo: { ten, dinhDang }; baoTienDo(chữ, tỷ lệ 0-1). Trả Blob kết quả.
     function guiDoi(viec, blob, thamSo, baoTienDo) {
         baoTienDo = baoTienDo || function () { };
-        var ma = null, goi = null;
+        var ma = null, goi = null, soPhan = 1;
         baoTienDo('Đang nén bản vẽ...', 0);
         return nen(blob).then(function (g) {
             goi = g;
+            soPhan = Math.max(1, Math.ceil(goi.size / PHAN));
             return postJson(GOC_API, null);
         }).then(function (j) {
             ma = j.duLieu.ma;
-            return guiPhan(ma, goi, 0, Math.max(1, Math.ceil(goi.size / PHAN)), baoTienDo, 0);
+            return guiPhan(ma, goi, soPhan, baoTienDo);
         }).then(function () {
             var fd = new URLSearchParams();
             fd.append('viec', viec);
+            fd.append('soPhan', soPhan);
             Object.keys(thamSo).forEach(function (k) { fd.append(k, thamSo[k]); });
             return postJson(GOC_API + '/' + ma + '/Chay', fd);
         }).then(function () {
@@ -354,6 +381,20 @@
         return thaoTacKho('readonly', function (kho) { return kho.get(khoa || KHOA); });
     }
 
+    // ---- Nhớ bản DXF máy chủ đã đổi (09/12/2026): F5 / mở lại đúng file đó thì khỏi gửi lên ODA đổi lại ----
+    // Khoá theo tên + kích thước + giờ sửa của file gốc: file trên đĩa đổi (lưu từ AutoCAD) thì khoá đổi → đổi lại.
+    var KHOA_DXF = 'dxfDaDoi';
+    function khoaDxf(file) { return file.name + '|' + file.size + '|' + file.lastModified; }
+    function docDxfDaDoi(file) {
+        return docBanVe(KHOA_DXF)
+            .then(function (b) { return b && b.khoa === khoaDxf(file) && b.blob ? b.blob : null; })
+            .catch(function () { return null; });
+    }
+    function nhoDxf(file, blob) {
+        thaoTacKho('readwrite', function (kho) { return kho.put({ khoa: khoaDxf(file), blob: blob }, KHOA_DXF); })
+            .catch(function () { /* hết dung lượng: lần sau đổi lại trên máy chủ, không ảnh hưởng đang sửa */ });
+    }
+
     function moFile(file, laMoLai, handle) {
         if (!file || dangMo) return;
         if (chuaLuu && !laMoLai && !confirm('Bản vẽ "' + tenFile + '" có thay đổi chưa lưu. Bỏ thay đổi và mở file khác?')) return;
@@ -364,6 +405,7 @@
 
         dangMo = true;
         var lan = ++lanMo;
+        chuyenSuaCho = null;
         chuaLuu = false;
         dangSua = false;
         daGiuBanTruoc = false;
@@ -382,67 +424,153 @@
         document.title = file.name + ' - AutoCAD';
         baoTrangThai(boXem ? 'Đang đọc bản vẽ...' : 'Đang nạp bộ xem CAD (lần đầu hơi lâu)...', 'dang');
         batDauTienDo(boXem ? 'Đang đọc bản vẽ...' : 'Đang nạp bộ xem CAD...');
-        var phanDoc = duocSua ? 25 : 100; // phần % dành cho bộ xem đọc bản vẽ (cuối thanh)
-
         var loiDoi = '';
         var cad = null;
-        // Có quyền sửa: đổi qua ODA trên máy chủ (song song với nạp bộ xem). Không đổi được → vẫn mở chỉ xem.
-        var banSua = !duocSua ? Promise.resolve(null) : guiDoi('DoiDxf', file, { ten: file.name }, function (chu, tyLe) {
-                if (lan !== lanMo || !dangMo) return;
-                baoTrangThai(chu, 'dang');
-                hienTienDo((100 - phanDoc) * (tyLe || 0), chu);
+        var hoiXong = false; // đã chạy phần kết thúc chung (ẩn thanh %, mở khoá) chưa
+
+        // Có quyền sửa: lấy bản DXF đã nhớ, không có thì gửi máy chủ đổi qua ODA (chạy nền, song song với nạp bộ xem).
+        var dxfDaNho = duocSua ? docDxfDaDoi(file) : Promise.resolve(null);
+        var banSua = !duocSua ? Promise.resolve(null) : dxfDaNho.then(function (daCo) {
+                if (daCo) return daCo;
+                return guiDoi('DoiDxf', file, { ten: file.name }, function (chu) {
+                    // Lúc này bản vẽ đã/đang hiện ở chế độ xem → chỉ báo ở dòng trạng thái, không che bản vẽ bằng thanh %
+                    if (lan !== lanMo || dangSua) return;
+                    if (khung.dataset.daMo && !dangMo) baoTrangThai('Đang xem · chuẩn bị chế độ sửa: ' + chu.charAt(0).toLowerCase() + chu.slice(1), 'dang');
+                }).then(function (b) { nhoDxf(file, b); return b; });
             })
             .then(function (b) { return new File([b], tenKhongDuoi(file.name) + '.dxf', { type: 'application/dxf' }); })
             .catch(function (e) { loiDoi = (e && e.message) || 'lỗi không rõ'; return null; });
 
-        napBoXem()
-            .then(function (c) {
-                cad = c;
+        function docVao(nguon, sua, chu) {
+            baoTrangThai(chu, 'dang');
+            hienTienDo(0, chu);
+            khiDocBanVe = function (p) { if (lan === lanMo) hienTienDo(p, chu + ' '); };
+            loiMoGanNhat = '';
+            return cad.mo(nguon, sua); // true = chế độ ghi (Write) để sửa được
+        }
+
+        function batSua(dxf) {
+            dangSua = true;
+            dxfGoc = dxf;
+            daThaoTac = false;
+            dsSua = new Set();
+            dsThem = new Set();
+            cad.theoDoiSua(ghiNhanSua); // gắn theo database của bản vẽ: mỗi lần mở gắn lại
+            cad.dongLenh(true);         // các lệnh vẽ hỏi điểm/khoảng cách ở dòng lệnh
+            baoTrangThai(tayCam ? 'Đang sửa · Lưu sẽ ghi đè file gốc trên máy' : 'Đang sửa · Lưu sẽ hỏi nơi lưu file', 'tot');
+        }
+
+        function nhoChoF5() {
+            if (laMoLai) return;
+            // Mở được mới lưu lại, để F5 vẫn mở đúng bản vẽ này; không lưu được (hết quota) thì chỉ báo, vẫn xem bình thường
+            return luuBanVe(file, tayCam).catch(function () {
+                if (!dangSua && !duocSua) baoTrangThai('Chỉ xem · không lưu được bản vẽ vào trình duyệt (file quá lớn so với dung lượng trống), F5 sẽ phải chọn lại', 'tot');
+            });
+        }
+
+        function ketThucMo() {
+            if (lan !== lanMo) return;
+            khiDocBanVe = null;
+            anTienDo();
+            dangMo = false;
+            if (khung.classList.contains('tksd-cad-hien') && !oLoi.textContent) khung.dataset.daMo = '1';
+            nutDong.hidden = !khung.dataset.daMo;
+            capNhatGiaoDienSua();
+        }
+
+        function loiMo(e) {
+            if (lan !== lanMo) return;
+            // Chưa từng mở được bản vẽ nào thì quay lại màn chọn file để thấy lỗi
+            if (!khung.dataset.daMo) { batDau.hidden = false; khung.classList.remove('tksd-cad-hien'); oTen.textContent = 'AutoCAD'; }
+            baoLoi('Không mở được "' + file.name + '": ' + ((e && e.message) || 'lỗi không rõ'));
+        }
+
+        // Giai đoạn 2 (09/12/2026): bản vẽ đã hiện chỉ xem; máy chủ đổi xong thì hiện nút "Chuyển sang sửa".
+        // Không tự chuyển: mở lại bản DXF thì bộ xem về khung nhìn mặc định (thư viện không cho giữ vị trí zoom),
+        // tự nhảy giữa lúc người dùng đang zoom xem chi tiết rất khó chịu → để người dùng bấm khi sẵn sàng.
+        function choChuyenSua() {
+            return banSua.then(function (dxf) {
                 if (lan !== lanMo) return;
-                if (duocSua) baoTrangThai('Đang chuẩn bị bản vẽ để sửa (máy chủ đổi định dạng)...', 'dang');
-                return banSua;
-            })
-            .then(function (dxf) {
-                if (lan !== lanMo) return;
-                baoTrangThai('Đang đọc bản vẽ...', 'dang');
-                hienTienDo(100 - phanDoc, 'Đang đọc bản vẽ...');
-                khiDocBanVe = function (p) { if (lan === lanMo) hienTienDo(100 - phanDoc + phanDoc * p / 100, 'Đang đọc bản vẽ... '); };
-                loiMoGanNhat = '';
-                dangSua = !!dxf;
-                dxfGoc = dxf || null;
-                return cad.mo(dxf || file, dangSua); // true = chế độ ghi (Write) để sửa được
-            })
-            .then(function (ok) {
-                if (lan !== lanMo) return;
-                if (ok === false) { dangSua = false; return lyDoMoHong(file).then(function (chu) { throw new Error(chu); }); }
-                khung.dataset.daMo = '1';
-                daThaoTac = false;
-                if (dangSua) cad.theoDoiSua(ghiNhanSua); // gắn theo database của bản vẽ: mỗi lần mở gắn lại
-                if (dangSua) cad.dongLenh(true); // các lệnh vẽ hỏi điểm/khoảng cách ở dòng lệnh
-                if (dangSua) baoTrangThai(tayCam ? 'Đang sửa · Lưu sẽ ghi đè file gốc trên máy' : 'Đang sửa · Lưu sẽ hỏi nơi lưu file', 'tot');
-                else if (duocSua) baoTrangThai('Chỉ xem — không chuẩn bị được để sửa: ' + loiDoi, 'loi');
-                else baoTrangThai('Chỉ xem · bản vẽ đọc trên máy bạn, không lưu lên máy chủ', 'tot');
-                if (laMoLai) return;
-                // Mở được mới lưu lại, để F5 vẫn mở đúng bản vẽ này; không lưu được (hết quota) thì chỉ báo, vẫn xem bình thường
-                return luuBanVe(file, tayCam).catch(function () {
-                    if (!dangSua) baoTrangThai('Chỉ xem · không lưu được bản vẽ vào trình duyệt (file quá lớn so với dung lượng trống), F5 sẽ phải chọn lại', 'tot');
-                });
-            })
-            .catch(function (e) {
-                if (lan !== lanMo) return;
-                // Chưa từng mở được bản vẽ nào thì quay lại màn chọn file để thấy lỗi
-                if (!khung.dataset.daMo) { batDau.hidden = false; khung.classList.remove('tksd-cad-hien'); oTen.textContent = 'AutoCAD'; }
-                baoLoi('Không mở được "' + file.name + '": ' + ((e && e.message) || 'lỗi không rõ'));
-            })
-            .then(function () {
-                if (lan !== lanMo) return;
-                khiDocBanVe = null;
-                anTienDo();
-                dangMo = false;
-                if (khung.classList.contains('tksd-cad-hien') && !oLoi.textContent) khung.dataset.daMo = '1';
-                nutDong.hidden = !khung.dataset.daMo;
+                if (!dxf) { baoTrangThai('Chỉ xem — không chuẩn bị được để sửa: ' + loiDoi, 'loi'); return; }
+                chuyenSuaCho = function () { return chuyenSangSua(dxf); };
+                baoTrangThai('Đang xem · đã sẵn sàng sửa — bấm "Chuyển sang sửa"', 'tot');
                 capNhatGiaoDienSua();
             });
+        }
+
+        function chuyenSangSua(dxf) {
+            if (lan !== lanMo || dangMo || dangLuu) return Promise.resolve();
+            chuyenSuaCho = null;
+            dangMo = true;
+            capNhatGiaoDienSua();
+            batDauTienDo('Chuyển sang chế độ sửa...');
+            return docVao(dxf, true, 'Chuyển sang chế độ sửa: đọc lại bản vẽ...')
+                .then(function (ok) {
+                    if (lan !== lanMo) return;
+                    if (ok === false) {
+                        // Bản DXF không đọc được: mở lại bản gốc chỉ xem để người dùng vẫn xem tiếp
+                        dangSua = false;
+                        return docVao(file, false, 'Đọc lại bản vẽ chỉ xem...').then(function () {
+                            baoTrangThai('Chỉ xem — bộ xem không đọc được bản đã đổi để sửa', 'loi');
+                        });
+                    }
+                    batSua(dxf);
+                })
+                .catch(function (e) { if (lan === lanMo) baoTrangThai('Chỉ xem — chuyển sang sửa lỗi: ' + ((e && e.message) || 'lỗi không rõ'), 'loi'); })
+                .then(ketThucMo);
+        }
+
+        Promise.all([napBoXem(), dxfDaNho])
+            .then(function (kq) {
+                cad = kq[0];
+                if (lan !== lanMo) return;
+                var daCo = kq[1];
+                if (daCo) {
+                    // Đã có bản DXF nhớ từ lần trước → mở thẳng chế độ sửa, khỏi qua bước chỉ xem
+                    var dxf = new File([daCo], tenKhongDuoi(file.name) + '.dxf', { type: 'application/dxf' });
+                    return docVao(dxf, true, 'Đang đọc bản vẽ...').then(function (ok) {
+                        if (lan !== lanMo) return;
+                        if (ok === false) throw new Error('Bộ xem không đọc được bản đã đổi để sửa — Đóng rồi mở lại file.');
+                        khung.dataset.daMo = '1';
+                        batSua(dxf);
+                        return nhoChoF5();
+                    });
+                }
+                // Giai đoạn 1: mở ngay bản gốc chỉ xem (không chờ máy chủ)
+                return docVao(file, false, 'Đang đọc bản vẽ...').then(function (ok) {
+                    if (lan !== lanMo) return;
+                    if (ok === false) {
+                        if (!duocSua) return lyDoMoHong(file).then(function (chu) { throw new Error(chu); });
+                        // Bộ xem không đọc được DWG này (vd phiên bản quá mới) nhưng ODA có thể đổi được → chờ bản DXF
+                        baoTrangThai('Bộ xem không đọc trực tiếp được — đang nhờ máy chủ đổi định dạng...', 'dang');
+                        hienTienDo(0, 'Đang chờ máy chủ đổi định dạng...');
+                        return banSua.then(function (dxf2) {
+                            if (lan !== lanMo) return;
+                            if (!dxf2) return lyDoMoHong(file).then(function (chu) { throw new Error(chu + (loiDoi ? ' (máy chủ: ' + loiDoi + ')' : '')); });
+                            return docVao(dxf2, true, 'Đang đọc bản vẽ...').then(function (ok2) {
+                                if (lan !== lanMo) return;
+                                if (ok2 === false) return lyDoMoHong(file).then(function (chu) { throw new Error(chu); });
+                                khung.dataset.daMo = '1';
+                                batSua(dxf2);
+                                return nhoChoF5();
+                            });
+                        });
+                    }
+                    khung.dataset.daMo = '1';
+                    daThaoTac = false;
+                    if (duocSua) {
+                        baoTrangThai('Đang xem · đang chuẩn bị chế độ sửa (máy chủ đổi định dạng)...', 'dang');
+                        hoiXong = true;
+                        ketThucMo(); // mở khoá ngay: xem/zoom/mở file khác được trong lúc chờ máy chủ
+                        nhoChoF5();
+                        return choChuyenSua();
+                    }
+                    baoTrangThai('Chỉ xem · bản vẽ đọc trên máy bạn, không lưu lên máy chủ', 'tot');
+                    return nhoChoF5();
+                });
+            })
+            .catch(loiMo)
+            .then(function () { if (!hoiXong) ketThucMo(); });
     }
 
     // ---- Chọn file: có quyền sửa thì dùng hộp mở file có handle (để Lưu ghi đè được); còn lại input file thường ----
@@ -493,10 +621,12 @@
     nutDong.addEventListener('click', function () {
         if (chuaLuu && !confirm('Bản vẽ "' + tenFile + '" có thay đổi chưa lưu. Vẫn đóng?')) return;
         lanMo++;           // bỏ kết quả của lần mở đang chạy dở (bộ xem vẫn đọc nền, lần mở sau thay bản khác)
+        chuyenSuaCho = null;
         dangMo = false;
         chuaLuu = false;
         dangSua = false;
         xoaBanVe().catch(function () { /* không xoá được kho: vẫn đóng trên màn hình */ });
+        thaoTacKho('readwrite', function (kho) { return kho.delete(KHOA_DXF); }).catch(function () { });
         delete khung.dataset.daMo;
         khung.classList.remove('tksd-cad-hien');
         batDau.hidden = false;
@@ -633,6 +763,7 @@
 
     if (duocSua) {
         nutLuu.addEventListener('click', luu);
+        if (nutChuyenSua) nutChuyenSua.addEventListener('click', function () { if (chuyenSuaCho) chuyenSuaCho(); });
         // Ctrl+S: bắt ở pha capture để trình duyệt không mở hộp "Lưu trang"
         document.addEventListener('keydown', function (ev) {
             if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && (ev.key === 's' || ev.key === 'S')) {
@@ -658,8 +789,26 @@
 
     // ---- Vào trang / F5: có bản vẽ đã lưu thì mở lại luôn ----
     docBanVe().then(function (ban) {
-        if (!ban || !ban.blob) return;
+        if (!ban || !ban.blob) { taiTruocBoXem(); return; }
         var file = ban.blob instanceof File ? ban.blob : new File([ban.blob], ban.ten || 'ban-ve.dwg');
         moFile(file, true, duocSua ? ban.tayCam || null : null);
-    }).catch(function () { /* không đọc được kho: giữ màn chọn file như cũ */ });
+    }).catch(function () { taiTruocBoXem(); /* không đọc được kho: giữ màn chọn file như cũ */ });
+
+    // ---- Tải trước bộ xem (09/12/2026) trong lúc người dùng còn đang chọn file ----
+    // Bộ xem ~6 MB JS + 8 MB wasm + 1,6 MB worker trước đây chỉ tải sau khi chọn file. Tải trước vào bộ nhớ đệm HTTP
+    // (cache 7 ngày, xem Program.cs) mà KHÔNG chạy: khởi tạo cần khung đã hiện để lấy kích thước canvas.
+    function taiTruocBoXem() {
+        if (boXem) return;
+        var lam = function () {
+            ['cad-xem.js?v=5', 'chunk-LMNW7GZI.js?v=3'].forEach(function (f) {
+                var l = document.createElement('link');
+                l.rel = 'modulepreload'; l.href = goc + f;
+                document.head.appendChild(l);
+            });
+            ['workers/libredwg-parser-worker.js', 'workers/libredwg-web.wasm', 'workers/mtext-renderer-worker.js'].forEach(function (f) {
+                fetch(goc + f, { priority: 'low' }).then(function (r) { return r.blob(); }).catch(function () { });
+            });
+        };
+        if (window.requestIdleCallback) window.requestIdleCallback(lam, { timeout: 3000 }); else setTimeout(lam, 1500);
+    }
 })();
