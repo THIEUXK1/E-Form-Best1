@@ -199,9 +199,89 @@
         return new Promise(function (resolve) {
             // Không có ảnh vẫn lưu được → hết 8 giây thì bỏ qua ảnh
             var hen = setTimeout(function () { choAnh = null; resolve(null); }, 8000);
-            choAnh = function (data) { clearTimeout(hen); choAnh = null; resolve(data); };
+            choAnh = function (data) {
+                clearTimeout(hen); choAnh = null;
+                resolve(data && data.indexOf('data:image/svg+xml;base64,') === 0 ? data : null);
+            };
             guiIframe({ action: 'export', format: 'svg', xml: xml });
         });
+    }
+
+    // ---- Tải về máy: sơ đồ đang hiện trong trình vẽ (kể cả phần chưa lưu), không ghi gì lên server ----
+    function tenFileTai() {
+        var ten = (oTen.value || '').trim() || 'So do';
+        return ten.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 150);
+    }
+
+    function taiFile(base64, mime, tenFile) {
+        var nhiPhan = atob(base64);
+        var mang = new Uint8Array(nhiPhan.length);
+        for (var i = 0; i < nhiPhan.length; i++) mang[i] = nhiPhan.charCodeAt(i);
+        var url = URL.createObjectURL(new Blob([mang], { type: mime }));
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = tenFile;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    }
+
+    function xuatPng() {
+        return new Promise(function (resolve) {
+            if (choAnh) { resolve(null); return; } // đang xin ảnh cho lần lưu: tránh lẫn kết quả
+            var hen = setTimeout(function () { choAnh = null; resolve(null); }, 20000);
+            choAnh = function (data) {
+                clearTimeout(hen); choAnh = null;
+                resolve(data && data.indexOf('data:image/png;base64,') === 0 ? data.slice(22) : null);
+            };
+            guiIframe({ action: 'export', format: 'png', spinKey: 'export' });
+        });
+    }
+
+    var hopTai = document.getElementById('tksd-tai-ve');
+    var dsTai = document.getElementById('tksd-tai-ve-ds');
+    var nutTai = document.getElementById('tksd-nut-tai');
+    function batTatDsTai(hien) {
+        if (dsTai) dsTai.hidden = !hien;
+    }
+    function taiVe(dinhDang) {
+        var cacNut = dsTai.querySelectorAll('button');
+        var khoa = function (k) { cacNut.forEach(function (b) { b.disabled = k; }); nutTai.disabled = k; };
+        var ten = tenFileTai();
+        var trangThaiCu = oTrangThai.textContent, loaiCu = oTrangThai.className.replace('tksd-trang-thai', '').trim();
+        khoa(true);
+        batTatDsTai(false);
+        baoTrangThai('Đang chuẩn bị file tải về...', 'dang');
+        var viec;
+        if (dinhDang === 'drawio') {
+            viec = Promise.resolve().then(function () {
+                if (!editorUi) return null;
+                var xml = editorUi.getFileData(true);
+                return xml ? btoa(unescape(encodeURIComponent(xml))) : null; // UTF-8 → base64
+            }).then(function (b) { if (b) taiFile(b, 'application/xml', ten + '.drawio'); return b; });
+        } else if (dinhDang === 'png') {
+            viec = xuatPng().then(function (b) { if (b) taiFile(b, 'image/png', ten + '.png'); return b; });
+        } else {
+            viec = xuatVsdx().then(function (b) { if (b) taiFile(b, 'application/vnd.ms-visio.drawing', ten + '.vsdx'); return b; });
+        }
+        viec.then(function (b) {
+            if (b) baoTrangThai(trangThaiCu, loaiCu);
+            else baoTrangThai('Không tạo được file tải về, thử lại sau vài giây.', 'loi');
+        }, function (e) {
+            baoTrangThai('Không tạo được file tải về: ' + ((e && e.message) || 'lỗi không rõ'), 'loi');
+        }).then(function () { khoa(false); });
+    }
+    if (hopTai && dsTai && nutTai) {
+        nutTai.addEventListener('click', function (ev) { ev.stopPropagation(); batTatDsTai(dsTai.hidden); });
+        dsTai.addEventListener('click', function (ev) {
+            var nut = ev.target.closest('button[data-tai]');
+            if (nut && !nut.disabled) taiVe(nut.dataset.tai);
+        });
+        document.addEventListener('click', function (ev) { if (!hopTai.contains(ev.target)) batTatDsTai(false); });
+        document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') batTatDsTai(false); });
+        // Bấm vào trình vẽ (iframe) không phát click ở trang này, chỉ làm trang mất focus → đóng danh sách
+        window.addEventListener('blur', function () { batTatDsTai(false); });
     }
 
     function luu(xml) {
@@ -287,7 +367,7 @@
                 luu(thu.xml);
                 break;
             case 'export':
-                if (choAnh) choAnh(typeof thu.data === 'string' && thu.data.indexOf('data:image/svg+xml;base64,') === 0 ? thu.data : null);
+                if (choAnh) choAnh(typeof thu.data === 'string' ? thu.data : null); // bên gọi tự kiểm đúng định dạng
                 break;
         }
     });
@@ -368,6 +448,7 @@
                 // Chế độ Visio: màn bắt đầu (danh sách Visio) phủ trên trình vẽ → gỡ để thấy sơ đồ vừa mở
                 var batDau = document.getElementById('tksd-bat-dau');
                 if (batDau) batDau.remove();
+                ['tksd-tai-ve', 'tksd-nut-dong'].forEach(function (id) { var n = document.getElementById(id); if (n) n.hidden = false; });
                 oTen.value = tenDaLuu = ten.replace(/\.vsdx$/i, '');
                 datTieuDe(tenDaLuu);
                 history.replaceState(null, '', '/ThietKeSoDo');

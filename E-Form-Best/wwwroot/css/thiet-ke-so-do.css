@@ -409,3 +409,18 @@ body.tksd-ve-body { top: 0 !important; }
 .tksd-cad-tien-do-so { color: #1a5fb4; font-variant-numeric: tabular-nums; }
 .tksd-cad-tien-do-ray { height: 8px; background: #e6ebf2; border-radius: 4px; overflow: hidden; }
 .tksd-cad-tien-do-thanh { height: 100%; width: 0; background: linear-gradient(90deg, #3584e4, #1a5fb4); border-radius: 4px; transition: width .25s ease; }
+
+/* Tải về (.vsdx / .drawio / .png) + Đóng trên đầu trang vẽ */
+.tksd-dau-phai [hidden] { display: none !important; }
+.tksd-tai-ve { position: relative; }
+.tksd-tai-ve-ds {
+    position: absolute; top: 34px; right: 0; z-index: 40; min-width: 180px; padding: 4px 0;
+    background: #fff; border: 1px solid #dadce0; border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+}
+.tksd-tai-ve-ds button {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px;
+    font: inherit; color: #3c4043; text-align: left; background: none; border: 0; cursor: pointer;
+}
+.tksd-tai-ve-ds button:hover { background: #f1f3f4; color: #000; }
+.tksd-tai-ve-ds button i { width: 16px; text-align: center; color: #5f6368; }
+.tksd-tai-ve-ds button:disabled { color: #9aa0a6; cursor: wait; }
