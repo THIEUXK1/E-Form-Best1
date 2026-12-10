@@ -6,7 +6,7 @@
 //     có id: /ThietKeSoDo/{id}/Luu kèm phienBan để không ghi đè bản người khác vừa lưu
 //   'autosave' chỉ đánh dấu "chưa lưu" để cảnh báo khi rời trang (không tự ghi server).
 // File Visio: postMessage của draw.io không có định dạng vsdx nên lấy thẳng đối tượng EditorUi trong iframe
-// (cùng gốc) qua API plugin Draw.loadPlugin, rồi gọi importVisio / VsdxExport như trang vsdxImporter.html của draw.io.
+// (cùng gốc, bắt qua App.prototype.getCurrentFile), rồi gọi importVisio / VsdxExport (tự host, xem napLopVsdx).
 //   Nút "Mở file Visio" → importVisio ra XML → nạp như sơ đồ mới chưa lưu, giữ file gốc tới lần lưu đầu.
 //   Mỗi lần lưu xuất kèm .vsdx (base64) → server ghi .drawio + .vsdx ra thư mục BanVeIT; xuất lỗi vẫn lưu bình thường.
 (function () {
@@ -58,11 +58,41 @@
     }
 
     /// Xuất sơ đồ đang mở trong draw.io ra .vsdx (base64); không xuất được thì trả null, KHÔNG chặn việc lưu.
+    // Bộ draw.io tự host (bản mới) đã bỏ VsdxExport (chỉ còn cho bản Atlassian) → E-Form tự host 2 file lấy từ
+    // mã nguồn mở draw.io cũ ở /drawio/js/vsdx-export/, nạp vào iframe lần đầu cần xuất (~100 KB).
+    var napVsdxExport = null;
+    function coVsdxExport(w) {
+        return typeof w.VsdxExport === 'function' && typeof w.mxVsdxCanvas2D === 'function';
+    }
+    function napLopVsdx() {
+        var w = khung.contentWindow;
+        if (coVsdxExport(w)) return Promise.resolve(true);
+        if (napVsdxExport) return napVsdxExport;
+        var nap = function (ten) {
+            return new Promise(function (ok, loi) {
+                var s = w.document.createElement('script');
+                s.src = '/drawio/js/vsdx-export/' + ten + '?v=1';
+                s.onload = ok;
+                s.onerror = function () { loi(new Error('Không tải được ' + ten)); };
+                w.document.head.appendChild(s);
+            });
+        };
+        // mxVsdxCanvas2D trước: VsdxExport tạo nó ngay trong hàm dựng
+        napVsdxExport = nap('mxVsdxCanvas2D.js').then(function () { return nap('VsdxExport.js'); })
+            .then(function () { return coVsdxExport(w); })
+            .catch(function () { napVsdxExport = null; return false; }); // lần lưu sau thử lại
+        return napVsdxExport;
+    }
+
     function xuatVsdx() {
+        if (!editorUi || !khung.contentWindow) return Promise.resolve(null);
+        return napLopVsdx().then(function (co) { return co ? xuatVsdxDaNap() : null; });
+    }
+
+    function xuatVsdxDaNap() {
         return new Promise(function (resolve) {
             var w = khung.contentWindow;
-            if (!editorUi || !w || typeof w.VsdxExport !== 'function') { resolve(null); return; }
-            // VsdxExport giao kết quả qua editorUi.saveData(ten, 'vsdx', blob, mime) (bình thường là tải file về)
+            // VsdxExport giao kết quả qua editorUi.saveData(ten, 'vsdx', base64, mime, true) (bình thường là tải file về)
             // → chặn tạm đúng lần gọi vsdx để lấy blob, các lần khác chạy như cũ.
             var coRieng = Object.prototype.hasOwnProperty.call(editorUi, 'saveData');
             var goc = editorUi.saveData;
