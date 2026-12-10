@@ -9,6 +9,7 @@
 //       (/ThietKeSoDo/AutoCad/Luu) → ghi đè file gốc trên máy (File System Access API: Chrome/Edge, HTTPS hoặc localhost).
 //       Lần lưu đầu mỗi lần mở giữ bản trước khi lưu trong trình duyệt (nút "Bản trước khi lưu" tải lại được).
 //   Máy chủ không giữ file nào. Người không có quyền: chỉ xem như cũ, file không rời máy.
+//   Máy đã cài E-Form CAD Agent (tools/CadAgent, 09/12/2026): bước ODA chạy ngay trên máy, file không lên máy chủ.
 (function () {
     'use strict';
 
@@ -188,7 +189,7 @@
 
     function napBoXem() {
         if (!boXem) {
-            boXem = import(goc + 'cad-xem.js?v=5')
+            boXem = import(goc + 'cad-xem.js?v=6')
                 .then(function () {
                     if (!window.CadXem) throw new Error('Không nạp được bộ xem CAD.');
                     return ngheLoiMo();
@@ -313,9 +314,98 @@
         return new Response(res.body.pipeThrough(dem)).blob().then(function (b) { baoTyLe(1); return b; });
     }
 
+    // ---- E-Form CAD Agent (tools/CadAgent, 09/12/2026): ODA chạy ngay trên máy người dùng ----
+    // Có agent thì bản vẽ không rời máy: gửi thẳng byte thô vào 127.0.0.1, không nén/chia phần/hỏi trạng thái.
+    // Chỉ hỏi agent khi máy đã đánh dấu có cài (bộ cài mở trang với ?agent=1, ?agent=0 để tắt): Chrome/Edge hiện hộp
+    // xin quyền "truy cập mạng cục bộ" ngay lần đầu trang gọi 127.0.0.1, không muốn làm phiền máy chưa cài.
+    var AGENT = 'http://127.0.0.1:47800', KHOA_AGENT = 'eform-cad-agent';
+    var agentSan = null; // Promise<bool>
+    (function () {
+        var m = /[?&]agent=([01])/.exec(location.search);
+        try {
+            if (m && m[1] === '1') localStorage.setItem(KHOA_AGENT, '1');
+            else if (m) localStorage.removeItem(KHOA_AGENT);
+        } catch (e) { /* trình duyệt chặn localStorage: coi như chưa cài agent */ }
+    })();
+    function coAgent() {
+        if (!agentSan) {
+            var batAgent = false;
+            try { batAgent = localStorage.getItem(KHOA_AGENT) === '1'; } catch (e) { }
+            if (!batAgent || typeof AbortController !== 'function') return Promise.resolve(false);
+            var huy = new AbortController();
+            var hen = setTimeout(function () { huy.abort(); }, 1500);
+            agentSan = fetch(AGENT + '/ping', { signal: huy.signal, targetAddressSpace: 'loopback' })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (j) { return !!(j && j.thanhCong && j.duLieu && j.duLieu.coOda); })
+                .catch(function () { return false; })
+                .then(function (co) { clearTimeout(hen); return co; });
+        }
+        return agentSan;
+    }
+    function doiQuaAgent(viec, blob, thamSo, baoTienDo) {
+        var q = new URLSearchParams();
+        q.append('viec', viec);
+        Object.keys(thamSo).forEach(function (k) { q.append(k, thamSo[k]); });
+        var batDau = Date.now();
+        var dem = setInterval(function () {
+            var giay = Math.round((Date.now() - batDau) / 1000);
+            baoTienDo('Máy bạn đang đổi định dạng bản vẽ (' + giay + ' giây)...', 0.05 + 0.85 * (1 - Math.exp(-giay / 30)));
+        }, 500);
+        baoTienDo('Máy bạn đang đổi định dạng bản vẽ...', 0.05);
+        return fetch(AGENT + '/doi?' + q.toString(), {
+            method: 'POST', body: blob, targetAddressSpace: 'loopback',
+            headers: { 'Content-Type': 'application/octet-stream', 'X-EForm-Cad': '1' }
+        }).then(function (res) {
+            var kieu = res.headers.get('content-type') || '';
+            if (kieu.indexOf('json') >= 0) return res.json().then(function (j) {
+                // Agent trả lỗi ODA (file hỏng…) → báo thẳng, gửi lên máy chủ cũng ra cùng lỗi
+                var e = new Error((j && j.thongBao) || 'CAD Agent không đổi được bản vẽ.'); e.tuAgent = true; throw e;
+            });
+            if (!res.ok) throw new Error('CAD Agent trả lỗi ' + res.status + '.');
+            return res.blob();
+        }).then(function (b) { clearInterval(dem); baoTienDo('Đã đổi xong trên máy bạn.', 1); return b; },
+            function (e) { clearInterval(dem); throw e; });
+    }
+
+    // Nút "Tải CAD Agent" ở màn bắt đầu (chỉ người có quyền sửa, khi máy chủ có cấu hình CadAgent:ThuMucGoi).
+    // Hỏi máy chủ có gói trước rồi mới chuyển sang link tải: thiếu gói / ổ chung lỗi thì báo tại chỗ, không mở trang lỗi.
+    function ganNutTaiAgent() {
+        var nut = document.getElementById('tksd-nut-tai-agent');
+        if (!nut) return;
+        var oLoiAgent = document.getElementById('tksd-cad-agent-loi');
+        coAgent().then(function (co) {
+            if (!co) return;
+            var chu = document.getElementById('tksd-cad-agent-chu');
+            if (chu) chu.textContent = 'Máy này đã có E-Form CAD Agent — Sửa/Lưu đổi định dạng ngay trên máy bạn.';
+            nut.lastChild.textContent = ' Tải bản mới';
+        });
+        nut.addEventListener('click', function () {
+            if (nut.disabled) return;
+            nut.disabled = true;
+            oLoiAgent.hidden = true;
+            fetch('/ThietKeSoDo/AutoCad/Agent', { headers: { 'Accept': 'application/json' } })
+                .then(docJson)
+                .then(function () { window.location.href = '/ThietKeSoDo/AutoCad/Agent/Tai'; }) // tải file: điều hướng được phép
+                .catch(function (e) { oLoiAgent.textContent = (e && e.message) || 'Không tải được CAD Agent.'; oLoiAgent.hidden = false; })
+                .then(function () { setTimeout(function () { nut.disabled = false; }, 1500); });
+        });
+    }
+
     // viec: 'DoiDxf' (mở để sửa) | 'Luu'; thamSo: { ten, dinhDang }; baoTienDo(chữ, tỷ lệ 0-1). Trả Blob kết quả.
+    // Có CAD Agent → đổi trên máy; agent tắt/hỏng giữa chừng (lỗi mạng) → quay về máy chủ, lần sau hỏi lại agent.
     function guiDoi(viec, blob, thamSo, baoTienDo) {
         baoTienDo = baoTienDo || function () { };
+        return coAgent().then(function (co) {
+            if (!co) return guiDoiMayChu(viec, blob, thamSo, baoTienDo);
+            return doiQuaAgent(viec, blob, thamSo, baoTienDo).catch(function (e) {
+                if (e && e.tuAgent) throw e;
+                agentSan = null;
+                return guiDoiMayChu(viec, blob, thamSo, baoTienDo);
+            });
+        });
+    }
+
+    function guiDoiMayChu(viec, blob, thamSo, baoTienDo) {
         var ma = null, goi = null, soPhan = 1;
         baoTienDo('Đang nén bản vẽ...', 0);
         return nen(blob).then(function (g) {
@@ -498,6 +588,9 @@
             });
         }
 
+        // CadXem.mo (cad-viewer/cad-xem.js, 09/12/2026) đóng bản vẽ đang mở trước khi mở bản mới: openDocument của
+        // mlightcad mở thêm phiên (kiểu nhiều tab) và giữ nguyên bản cũ → bản xem DWG + DXF sửa ~300 MB cùng nằm
+        // trong bộ nhớ, tab chết "Out of Memory" (gặp với PFVN THIEUXK.dwg 38 MB → DXF 297 MB).
         function chuyenSangSua(dxf) {
             if (lan !== lanMo || dangMo || dangLuu) return Promise.resolve();
             chuyenSuaCho = null;
@@ -764,6 +857,7 @@
     if (duocSua) {
         nutLuu.addEventListener('click', luu);
         if (nutChuyenSua) nutChuyenSua.addEventListener('click', function () { if (chuyenSuaCho) chuyenSuaCho(); });
+        ganNutTaiAgent();
         // Ctrl+S: bắt ở pha capture để trình duyệt không mở hộp "Lưu trang"
         document.addEventListener('keydown', function (ev) {
             if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && (ev.key === 's' || ev.key === 'S')) {
@@ -800,7 +894,7 @@
     function taiTruocBoXem() {
         if (boXem) return;
         var lam = function () {
-            ['cad-xem.js?v=5', 'chunk-LMNW7GZI.js?v=3'].forEach(function (f) {
+            ['cad-xem.js?v=6', 'chunk-LMNW7GZI.js?v=3'].forEach(function (f) {
                 var l = document.createElement('link');
                 l.rel = 'modulepreload'; l.href = goc + f;
                 document.head.appendChild(l);

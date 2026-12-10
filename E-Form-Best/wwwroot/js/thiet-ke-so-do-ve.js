@@ -33,6 +33,7 @@
     var oDuongDan = document.getElementById('tksd-duong-dan');
     var oFileVisio = document.getElementById('tksd-file-visio');
     var editorUi = null;     // EditorUi của draw.io trong iframe, có sau 'init'
+    var visioCho = null;     // file .vsdx người dùng chọn khi draw.io chưa tải xong, mở khi có editorUi
     var fileGocCho = null;   // { ten, base64 } file Visio vừa mở, gửi kèm lần lưu đầu rồi bỏ
     var VSDX_TOI_DA = 15 * 1024 * 1024;
 
@@ -261,11 +262,27 @@
         }
     });
 
-    // Draw.loadPlugin(cb): API plugin của draw.io, gọi cb(ui) ngay khi app đã dựng xong (sau 'init' là chắc có)
+    // Lấy EditorUi trong iframe. Không dùng Draw.loadPlugin: với offline=1 draw.io không tạo window.Draw
+    // (đã thử: Draw undefined) nên trước đây editorUi luôn null → "Mở file Visio" báo chưa sẵn sàng.
+    // Cách làm: bọc App.prototype.getCurrentFile — draw.io gọi hàm này ngay khi xử lý action 'load'
+    // gửi sau 'init' — lần gọi đầu bắt được this là đối tượng App (kế thừa EditorUi), rồi trả hàm gốc.
     function layEditorUi() {
         try {
             var w = khung.contentWindow;
-            if (w && w.Draw && typeof w.Draw.loadPlugin === 'function') w.Draw.loadPlugin(function (ui) { editorUi = ui; anMenuHoTro(); });
+            var P = w && w.App && w.App.prototype;
+            if (!P || typeof P.getCurrentFile !== 'function' || P.getCurrentFile.tksdBoc) return;
+            var goc = P.getCurrentFile;
+            var boc = function () {
+                if (!editorUi && this instanceof w.EditorUi) {
+                    editorUi = this;
+                    P.getCurrentFile = goc;
+                    anMenuHoTro();
+                    if (visioCho) { var f = visioCho; visioCho = null; moFileVisio(f); }
+                }
+                return goc.apply(this, arguments);
+            };
+            boc.tksdBoc = true;
+            P.getCurrentFile = boc;
         } catch (e) { editorUi = null; } // không lấy được: vẫn vẽ/lưu .drawio, chỉ mất phần Visio
     }
 
@@ -296,8 +313,14 @@
         if (/\.vsd$/i.test(ten)) { baoTrangThai('File .vsd đời cũ: mở bằng Visio rồi Lưu thành (.vsdx) trước.', 'loi'); return; }
         if (!/\.vsdx$/i.test(ten)) { baoTrangThai('Chỉ mở được file Visio .vsdx.', 'loi'); return; }
         if (file.size > VSDX_TOI_DA) { baoTrangThai('File Visio quá lớn (tối đa 15 MB).', 'loi'); return; }
-        if (!editorUi || typeof editorUi.importVisio !== 'function') {
-            baoTrangThai('Trình vẽ chưa sẵn sàng đọc file Visio, đợi vài giây rồi thử lại.', 'loi'); return;
+        if (!editorUi) {
+            // draw.io (app.min.js ~12 MB) chưa tải xong: giữ file, mở ngay khi bắt được EditorUi
+            visioCho = file;
+            baoTrangThai('Đang tải trình vẽ, sẽ mở "' + ten + '" ngay khi xong...', 'dang');
+            return;
+        }
+        if (typeof editorUi.importVisio !== 'function') {
+            baoTrangThai('Trình vẽ không hỗ trợ đọc file Visio.', 'loi'); return;
         }
         if (chuaLuu && !window.confirm('Sơ đồ đang mở có thay đổi chưa lưu. Vẫn mở file Visio (bỏ các thay đổi đó)?')) return;
 

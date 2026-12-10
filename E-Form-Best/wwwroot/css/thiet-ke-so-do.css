@@ -325,6 +325,14 @@ body.tksd-ve-body { top: 0 !important; }
 .tksd-cad-tha.dang-keo { border-color: var(--tksd-mau); background: var(--tksd-mau-nhat); }
 .tksd-cad-loi { max-width: 640px; padding: 10px 14px; background: #fce8e6; color: #a50e0e; border-radius: 8px; }
 .tksd-cad-loi[hidden] { display: none; }
+/* Gợi ý tải E-Form CAD Agent dưới vùng thả file */
+.tksd-cad-agent {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 14px; padding: 12px 16px;
+    background: #f8f9fa; border: 1px solid #e8eaed; border-radius: 10px; color: #5f6368; font-size: 13px;
+}
+.tksd-cad-agent > i { font-size: 18px; color: #f9ab00; }
+.tksd-cad-agent > span { flex: 1 1 320px; }
+.tksd-cad-agent > .tksd-cad-loi { flex-basis: 100%; }
 #tksd-nut-dong-cad[hidden] { display: none; }
 
 /* ===== Hộp "Lịch sử sử dụng" (chỉ quyền All) ===== */

@@ -201,10 +201,51 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         {
             ViewBag.LaQuanTri = LaQuanTri();
             ViewBag.DuocSuaCad = DuocSuaCad();
+            // Chỉ kiểm có cấu hình (không quét ổ chung mỗi lần mở trang); thiếu file thì nút báo lỗi tại chỗ
+            ViewBag.CoGoiAgent = !string.IsNullOrWhiteSpace(_config["CadAgent:ThuMucGoi"]);
             return View();
         }
 
         private bool DuocSuaCad() => User.IsInRole("All") || User.IsInRole("SuaAutoCad");
+
+        // ---- Tải E-Form CAD Agent (09/12/2026): gói zip IT để ở ổ chung (CadAgent:ThuMucGoi), lấy bản sửa mới nhất ----
+        // Người dùng không vào thẳng được ổ chung từ trình duyệt (trang http không mở được link file://), nên máy chủ đọc hộ.
+        private string? GoiAgentMoiNhat()
+        {
+            var thuMuc = _config["CadAgent:ThuMucGoi"];
+            if (string.IsNullOrWhiteSpace(thuMuc)) return null;
+            try
+            {
+                var tm = new DirectoryInfo(thuMuc);
+                if (!tm.Exists) { _logger.LogWarning("CadAgent: không thấy thư mục gói {ThuMuc}", thuMuc); return null; }
+                return tm.GetFiles("EFormCadAgent-*.zip").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
+            }
+            catch (Exception ex)
+            {
+                // Ổ chung mất kết nối / app pool không có quyền đọc → báo "chưa có gói", ghi log để IT xem
+                _logger.LogWarning(ex, "CadAgent: không đọc được thư mục gói {ThuMuc}", thuMuc);
+                return null;
+            }
+        }
+
+        /// <summary>Kiểm tra có gói để tải không (nút gọi trước khi tải, lỗi thì báo tại chỗ thay vì mở trang lỗi).</summary>
+        [HttpGet("/ThietKeSoDo/AutoCad/Agent")]
+        public IActionResult AutoCadAgent()
+        {
+            if (!DuocSuaCad()) return LoiCad("Bạn không có quyền sửa bản vẽ AutoCAD.");
+            var goi = GoiAgentMoiNhat();
+            if (goi == null) return LoiCad("Chưa có gói CAD Agent trên ổ chung — báo IT.");
+            return Json(new { thanhCong = true, duLieu = new { ten = Path.GetFileName(goi) } });
+        }
+
+        [HttpGet("/ThietKeSoDo/AutoCad/Agent/Tai")]
+        public IActionResult AutoCadTaiAgent()
+        {
+            if (!DuocSuaCad()) return Forbid();
+            var goi = GoiAgentMoiNhat();
+            if (goi == null) return NotFound();
+            return PhysicalFile(goi, "application/zip", Path.GetFileName(goi));
+        }
 
         // Sửa/Lưu AutoCAD đổi định dạng qua phiên nhiều bước (xem CadPhienDoi: nginx chặn body lớn, WAF chặn nhị phân,
         // ODA chạy lâu hơn thời gian chờ của nginx): Phien → Phan (form d=base64url, 384 KB/phần) → Chay → hỏi trạng thái → KetQua.

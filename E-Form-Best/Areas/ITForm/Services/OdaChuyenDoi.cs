@@ -16,6 +16,7 @@ namespace E_Form_Best.Areas.ITForm.Services
         // ODA ăn nhiều RAM/CPU với bản vẽ lớn: chỉ cho 2 lượt chạy cùng lúc, lượt sau chờ
         private static readonly SemaphoreSlim LuotChay = new(2, 2);
         private static readonly TimeSpan ThoiGianToiDa = TimeSpan.FromMinutes(4);
+        private const string LoiKhongDoi = "ODA không đổi được bản vẽ";
 
         public static string? DuongDanExe(IConfiguration config)
         {
@@ -27,7 +28,11 @@ namespace E_Form_Best.Areas.ITForm.Services
         /// <summary>DWG (hoặc DXF bất kỳ) → DXF 2018 ODA viết lại (bộ xem đọc DXF này giữ đủ dữ liệu để ghi ngược).</summary>
         public static async Task<byte[]> SangDxfAsync(string exe, byte[] vao, string duoiVao, CancellationToken huy)
         {
-            return await ChayCacBuocAsync(exe, vao, duoiVao, new[] { "DXF" }, huy);
+            // Mở để sửa: bỏ audit trước (bản vẽ 38 MB: 23,7 s → 14,5 s, đo 09/12/2026, DXF ra giống hệt); ODA không ra
+            // được file (bản vẽ có lỗi cần audit sửa) thì chạy lại có audit như cũ.
+            try { return await ChayCacBuocAsync(exe, vao, duoiVao, new[] { "DXF" }, huy, audit: false); }
+            catch (InvalidOperationException ex) when (ex.Message.StartsWith(LoiKhongDoi)) { }
+            return await ChayCacBuocAsync(exe, vao, duoiVao, new[] { "DXF" }, huy, audit: true);
         }
 
         /// <summary>DXF bộ xem xuất (đã qua cad-dxf-sua-loi.js) → DXF chuẩn → <paramref name="dinhDangRa"/> (DWG hoặc DXF).</summary>
@@ -37,7 +42,7 @@ namespace E_Form_Best.Areas.ITForm.Services
             return await ChayCacBuocAsync(exe, dxf, "dxf", buoc, huy);
         }
 
-        private static async Task<byte[]> ChayCacBuocAsync(string exe, byte[] vao, string duoiVao, string[] cacBuoc, CancellationToken huy)
+        private static async Task<byte[]> ChayCacBuocAsync(string exe, byte[] vao, string duoiVao, string[] cacBuoc, CancellationToken huy, bool audit = true)
         {
             if (!await LuotChay.WaitAsync(TimeSpan.FromMinutes(2), huy))
                 throw new InvalidOperationException("Máy chủ đang đổi bản vẽ khác, thử lại sau ít phút.");
@@ -53,7 +58,7 @@ namespace E_Form_Best.Areas.ITForm.Services
                 {
                     var ra = Path.Combine(goc, (i + 1).ToString());
                     Directory.CreateDirectory(ra);
-                    await ChayOdaAsync(exe, thuMuc, ra, cacBuoc[i], duoi, huy);
+                    await ChayOdaAsync(exe, thuMuc, ra, cacBuoc[i], duoi, audit, huy);
                     thuMuc = ra;
                     duoi = cacBuoc[i].ToLowerInvariant();
                 }
@@ -65,7 +70,7 @@ namespace E_Form_Best.Areas.ITForm.Services
                     var err = Directory.GetFiles(goc, "*.err", SearchOption.AllDirectories).FirstOrDefault();
                     var chiTiet = err != null ? (await File.ReadAllTextAsync(err, huy)).Trim() : "";
                     if (chiTiet.Length > 300) chiTiet = chiTiet[..300];
-                    throw new InvalidOperationException("ODA không đổi được bản vẽ" + (chiTiet.Length > 0 ? ": " + chiTiet : " (file hỏng hoặc không phải bản vẽ AutoCAD)."));
+                    throw new InvalidOperationException(LoiKhongDoi + (chiTiet.Length > 0 ? ": " + chiTiet : " (file hỏng hoặc không phải bản vẽ AutoCAD)."));
                 }
                 return await File.ReadAllBytesAsync(kq, huy);
             }
@@ -76,11 +81,13 @@ namespace E_Form_Best.Areas.ITForm.Services
             }
         }
 
-        private static async Task ChayOdaAsync(string exe, string vao, string ra, string loaiRa, string duoiVao, CancellationToken huy)
+        private static async Task ChayOdaAsync(string exe, string vao, string ra, string loaiRa, string duoiVao, bool audit, CancellationToken huy)
         {
             // ODAFileConverter "vào" "ra" phiên_bản loại_ra đệ_quy audit bộ_lọc — audit=1 để ODA tự sửa lỗi nhỏ trong file
-            var tt = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
-            foreach (var a in new[] { vao, ra, "ACAD2018", loaiRa, "0", "1", "*." + duoiVao }) tt.ArgumentList.Add(a);
+            // WindowStyle Hidden: ODA là ứng dụng Qt có cửa sổ — CreateNoWindow chỉ ẩn console; trên máy chủ chạy ngầm nên không
+            // ai thấy, nhưng CAD Agent chạy trong phiên đăng nhập của người dùng thì cửa sổ ODA bật lên giữa màn hình.
+            var tt = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden };
+            foreach (var a in new[] { vao, ra, "ACAD2018", loaiRa, "0", audit ? "1" : "0", "*." + duoiVao }) tt.ArgumentList.Add(a);
             using var p = Process.Start(tt) ?? throw new InvalidOperationException("Không chạy được ODA File Converter.");
             using var hetGio = CancellationTokenSource.CreateLinkedTokenSource(huy);
             hetGio.CancelAfter(ThoiGianToiDa);
