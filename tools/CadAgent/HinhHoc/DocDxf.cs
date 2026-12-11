@@ -125,8 +125,24 @@ internal sealed class DocDxf
                             case 70: co70 = Tt.I(g); break;
                             case 6: l.KieuDuong = g; break;
                         }
-                    if ((co70 & 1) != 0) l.Tat = true; // đóng băng
+                    if ((co70 & 1) != 0) l.Tat = l.DongBang = true; // đóng băng
                     if (l.Ten.Length > 0) BanVe.Lop[l.Ten] = l;
+                    break;
+                }
+                case "VPORT":
+                {
+                    string ten = ""; double cx = 0, cy = 0, cao = 0, tl = 0, hx = 0, hy = 0, hz = 1, tx = 0, ty = 0, xoay = 0;
+                    foreach (var (m, g) in caps)
+                        switch (m)
+                        {
+                            case 2: ten = g; break;
+                            case 12: cx = Tt.D(g); break; case 22: cy = Tt.D(g); break;
+                            case 40: cao = Tt.D(g); break; case 41: tl = Tt.D(g); break;
+                            case 16: hx = Tt.D(g); break; case 26: hy = Tt.D(g); break; case 36: hz = Tt.D(g); break;
+                            case 17: tx = Tt.D(g); break; case 27: ty = Tt.D(g); break;
+                            case 51: xoay = Tt.D(g); break;
+                        }
+                    if (ten.Equals("*Active", StringComparison.OrdinalIgnoreCase)) BanVe.DatGocNhin(cx, cy, cao, tl, hx, hy, hz, tx, ty, xoay);
                     break;
                 }
                 case "LTYPE":

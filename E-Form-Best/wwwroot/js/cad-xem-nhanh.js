@@ -369,6 +369,20 @@
         return [a[0] - mx, a[1] - my, a[2] + mx, a[3] + my];
     }
 
+    // Góc nhìn lưu trong file (agent ≥ 1.4.2): mở đúng chỗ AutoCAD mở. Bỏ qua nếu nằm ngoài bản vẽ hoặc quá nhỏ/quá to
+    // so với phần nội dung (file lưu lúc đang phóng to một góc / đang ở chỗ trống) → về vừa khung như cũ.
+    function khungMoFile() {
+        var m = du.j.khungMo, k = du.j.khung;
+        if (!m || m.length !== 4 || !(m[2] > m[0]) || !(m[3] > m[1])) return null;
+        var v = khungVua(), cx = (m[0] + m[2]) / 2, cy = (m[1] + m[3]) / 2;
+        if (cx < k[0] || cx > k[2] || cy < k[1] || cy > k[3]) return null;
+        var ty = Math.max(m[2] - m[0], m[3] - m[1]) / Math.max(v[2] - v[0], v[3] - v[1], 1e-9);
+        if (ty < 0.05 || ty > 20) return null;
+        // khung mở phải chạm phần nội dung chính
+        if (m[2] < v[0] || m[0] > v[2] || m[3] < v[1] || m[1] > v[3]) return null;
+        return m;
+    }
+
     function vuaKhung(k) {
         doKichThuoc();
         k = k || khungVua();
@@ -867,7 +881,7 @@
             [bangLop, bangTim, bangTT].forEach(function (b) { b.hidden = true; });
             vung.querySelectorAll('[data-cxn="lop"],[data-cxn="tim"]').forEach(function (n) { n.classList.remove('active'); });
             datCheDo('chon');
-            vuaKhung();
+            vuaKhung(khungMoFile());
 
             var dv = DON_VI[du.j.donVi];
             var tomTat = so(du.soDt, 0) + ' đối tượng · ' + so(du.soDoan, 0) + ' nét · ' + so((du.j.chu || []).length, 0) + ' chữ · ' + so(du.j.lop.length, 0) + ' layer' + (dv ? ' · đơn vị ' + dv : '');

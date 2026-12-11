@@ -81,6 +81,9 @@ internal sealed class DungHinh
         public int Lop;
         public uint Mau;
         public KieuDuongCad? Kd;
+        /// <summary>Layer đóng băng của INSERT tổ tiên gần nhất (-1 nếu không có): mọi nét bên trong gán vào layer đó để
+        /// ẩn/hiện theo nó như AutoCAD (file MEGA BP3: 6,5 triệu nét layer "0 - DA - Pur" nằm trong khối đặt trên STR đóng băng).</summary>
+        public int LopDongBang = -1;
     }
 
     private readonly record struct ChuRa(float X, float Y, float Ux, float Uy, float Vx, float Vy, float Wf, int Ah, int Av, bool Mt,
@@ -219,9 +222,11 @@ internal sealed class DungHinh
 
     private void Ve(ThucThe t, in MaTran m, NguCanh? cha, int sau)
     {
-        var lop = cha != null && t.Lop == "0" ? cha.Lop : ChiSoLop(t.Lop);
-        var mau = Mau(t, lop, cha);
-        var kd = KieuDuong(t, lop, cha);
+        var lopThat = cha != null && t.Lop == "0" ? cha.Lop : ChiSoLop(t.Lop);
+        var mau = Mau(t, lopThat, cha);
+        var kd = KieuDuong(t, lopThat, cha);
+        // Màu / kiểu đường theo layer thật; còn layer để ẩn/hiện thì theo layer đóng băng của khối cha nếu có
+        var lop = cha != null && cha.LopDongBang >= 0 ? cha.LopDongBang : lopThat;
         var mt = t.LatX ? m.Nhan(MaTran.LatTrucX) : m;
 
         if (t.DsDuong != null)
@@ -239,7 +244,7 @@ internal sealed class DungHinh
         if (t is TtChu chu) VeChu(chu, mt, mau, lop);
         if (t is TtChen ch)
         {
-            var nc = new NguCanh { Lop = lop, Mau = mau, Kd = kd };
+            var nc = new NguCanh { Lop = lopThat, Mau = mau, Kd = kd, LopDongBang = lop != lopThat ? lop : _dsLop[lopThat].DongBang ? lopThat : -1 };
             if (sau < SauToiDa && _bv.Khoi.TryGetValue(ch.Khoi, out var k) && ch.Sx != 0 && ch.Sy != 0)
             {
                 if (ch.Wcs)
@@ -413,6 +418,15 @@ internal sealed class DungHinh
             w.WriteNumber("byteDoiTuong", (long)_soDoan * 24 + (long)_soTam * 32);
             w.WriteBoolean("vuotGioiHan", _vuot);
             w.WriteBoolean("vuotLopTat", _vuotLopTat);
+            if (!double.IsNaN(_bv.NhinCao))
+            {
+                // Toạ độ gói (trừ gốc) như "khung"; bộ xem dùng khi mở file, nút Vừa khung vẫn vừa theo nội dung
+                double nua = _bv.NhinCao / 2, nuaRong = nua * _bv.NhinTiLe;
+                w.WriteStartArray("khungMo");
+                w.WriteNumberValue(_bv.NhinX - nuaRong - _gx); w.WriteNumberValue(_bv.NhinY - nua - _gy);
+                w.WriteNumberValue(_bv.NhinX + nuaRong - _gx); w.WriteNumberValue(_bv.NhinY + nua - _gy);
+                w.WriteEndArray();
+            }
             w.WriteNumber("soLoi", soLoi);
             w.WriteString("nguon", nguon); // ACadSharp (đọc thẳng DWG) | ODA (DWG → DXF → đọc DXF)
 

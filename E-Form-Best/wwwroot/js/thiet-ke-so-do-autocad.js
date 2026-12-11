@@ -190,7 +190,7 @@
 
     function napBoXem() {
         if (!boXem) {
-            boXem = import(goc + 'cad-xem.js?v=6')
+            boXem = import(goc + 'cad-xem.js?v=7')
                 .then(function () {
                     if (!window.CadXem) throw new Error('Không nạp được bộ xem CAD.');
                     return ngheLoiMo();
@@ -1096,7 +1096,7 @@
     function taiTruocBoXem() {
         if (boXem) return;
         var lam = function () {
-            ['cad-xem.js?v=6', 'chunk-LMNW7GZI.js?v=3'].forEach(function (f) {
+            ['cad-xem.js?v=7', 'chunk-LMNW7GZI.js?v=3'].forEach(function (f) {
                 var l = document.createElement('link');
                 l.rel = 'modulepreload'; l.href = goc + f;
                 document.head.appendChild(l);

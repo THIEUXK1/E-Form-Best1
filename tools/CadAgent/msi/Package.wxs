@@ -47,7 +47,9 @@
 
     <!-- Tắt agent đang chạy (mọi phiên đăng nhập) trước InstallValidate (lúc Windows kiểm file bị khoá) — chạy ngay, không
          deferred: deferred chen giữa InstallInitialize và RemoveExistingProducts bị lỗi 2613. Không có tiến trình thì bỏ qua -->
-    <SetProperty Id="TatAgent" Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM CadAgent.exe" Before="TatAgent" Sequence="execute" />
+    <!-- Chạy immediate thì WixQuietExec đọc lệnh từ thuộc tính WixQuietExecCmdLine (không phải thuộc tính trùng tên action như
+         deferred): đặt nhầm tên thì CA báo "Failed to get command line", bị bỏ qua và agent cũ vẫn chạy sau khi nâng cấp (1.4.2) -->
+    <SetProperty Id="WixQuietExecCmdLine" Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM CadAgent.exe" Before="TatAgent" Sequence="execute" />
     <CustomAction Id="TatAgent" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
                   Execute="immediate" Return="ignore" />
 

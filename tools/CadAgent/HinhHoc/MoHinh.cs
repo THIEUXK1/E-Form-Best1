@@ -67,6 +67,8 @@ internal sealed class LopCad
     public int Aci = 7;
     public int Rgb = -1;
     public bool Tat;
+    /// <summary>Đóng băng (khác tắt): INSERT trên layer đóng băng thì AutoCAD ẩn CẢ khối, kể cả nét bên trong ở layer khác.</summary>
+    public bool DongBang;
     public string KieuDuong = "CONTINUOUS";
 }
 
@@ -94,6 +96,16 @@ internal sealed class BanVeDxf
     public double LtScale = 1;
     public int DonVi;
     public double ExMinX = double.NaN, ExMinY = double.NaN, ExMaxX = double.NaN, ExMaxY = double.NaN;
+    /// <summary>Góc nhìn lưu trong file (VPORT *Active, WCS): bộ xem mở đúng chỗ AutoCAD mở. NaN = không có / không phải nhìn bằng.</summary>
+    public double NhinX = double.NaN, NhinY = double.NaN, NhinCao = double.NaN, NhinTiLe = double.NaN;
+
+    /// <summary>Chỉ nhận góc nhìn bằng (hướng nhìn +Z, không xoay): góc nhìn 3D/xoay không quy về khung 2D được.</summary>
+    public void DatGocNhin(double cx, double cy, double cao, double tiLe, double hx, double hy, double hz, double tx, double ty, double xoay)
+    {
+        if (!double.IsNaN(NhinCao)) return; // nhiều khung *Active (chia ô): lấy khung đầu
+        if (!(cao > 0) || !(tiLe > 0) || Math.Abs(hx) > 1e-9 || Math.Abs(hy) > 1e-9 || !(hz > 0) || Math.Abs(xoay) > 1e-9) return;
+        NhinX = cx + tx; NhinY = cy + ty; NhinCao = cao; NhinTiLe = tiLe;
+    }
 
     public bool CoKhung =>
         double.IsFinite(ExMinX) && double.IsFinite(ExMinY) && double.IsFinite(ExMaxX) && double.IsFinite(ExMaxY)

@@ -43,12 +43,17 @@ internal sealed class DocDwg
                 Ten = l.Name,
                 Aci = Math.Abs((int)l.Color.Index),
                 Tat = !l.IsOn || (l.Flags & LayerFlags.Frozen) != 0,
+                DongBang = (l.Flags & LayerFlags.Frozen) != 0,
                 KieuDuong = l.LineType?.Name ?? "CONTINUOUS"
             };
             if (l.Color.IsTrueColor) lop.Rgb = l.Color.R << 16 | l.Color.G << 8 | l.Color.B;
             if (lop.Aci is < 1 or > 255) lop.Aci = 7;
             BanVe.Lop[lop.Ten] = lop;
         }
+        foreach (var v in _doc.VPorts)
+            if (v.Name.Equals("*Active", StringComparison.OrdinalIgnoreCase))
+                BanVe.DatGocNhin(v.Center.X, v.Center.Y, v.ViewHeight, v.AspectRatio, v.Direction.X, v.Direction.Y, v.Direction.Z,
+                    v.Target.X, v.Target.Y, v.TwistAngle);
         foreach (var lt in _doc.LineTypes)
         {
             var mau = lt.Segments.Select(s => s.IsSpace && s.Length > 0 ? -s.Length : s.Length).ToArray();

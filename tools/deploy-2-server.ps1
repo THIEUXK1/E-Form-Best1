@@ -282,7 +282,9 @@ $jobs = foreach ($m in $May) {
             $fDs = Join-Path $tam "ds-$m.txt"
             [IO.File]::WriteAllLines($fDs, [string[]]($dsTar -replace '\\', '/'), (New-Object Text.UTF8Encoding $false))
             $tar = Join-Path $tam "goi-$m.tar"
-            & tar.exe -cf $tar -C $pub -T $fDs
+            # Gọi đúng bsdtar của Windows: chạy từ Git Bash thì PATH có GNU tar của Git trước, nó coi "\r" (CRLF của
+            # WriteAllLines) là một phần tên file → TAR_LOCAL (11/12/2026)
+            & (Join-Path $env:SystemRoot 'System32\tar.exe') -cf $tar -C $pub -T $fDs
             if ($LASTEXITCODE -ne 0) { Write-Output 'ERR=TAR_LOCAL'; return }
         }
         & ssh.exe -i $cfg.Key @SshOpt $dich "powershell -NoProfile -Command Remove-Item $dir\_efb_goi.tar -Force -ErrorAction SilentlyContinue" | Out-Null
