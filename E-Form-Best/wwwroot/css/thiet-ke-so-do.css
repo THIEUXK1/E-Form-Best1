@@ -424,3 +424,45 @@ body.tksd-ve-body { top: 0 !important; }
 .tksd-tai-ve-ds button:hover { background: #f1f3f4; color: #000; }
 .tksd-tai-ve-ds button i { width: 16px; text-align: center; color: #5f6368; }
 .tksd-tai-ve-ds button:disabled { color: #9aa0a6; cursor: wait; }
+
+/* Bộ xem nhanh AutoCAD (lõi trên máy qua CAD Agent, cad-xem-nhanh.js — 11/12/2026) */
+.tksd-cxn { position: absolute; inset: 0; z-index: 5; background: #21252b; overflow: hidden; color: #e8eaed; font-size: 13px; }
+.tksd-cxn[hidden] { display: none; }
+.tksd-cxn.nen-sang { background: #fff; color: #202124; }
+.tksd-cxn-canvas, .tksd-cxn-phu { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tksd-cxn-canvas { cursor: default; touch-action: none; }
+.tksd-cxn.dang-do .tksd-cxn-canvas { cursor: crosshair; }
+.tksd-cxn-phu { pointer-events: none; }
+.tksd-cxn-cong-cu { position: absolute; left: 10px; top: 10px; display: flex; flex-direction: column; gap: 2px; padding: 4px;
+    background: rgba(32, 33, 36, .88); border-radius: 8px; box-shadow: 0 2px 10px rgba(0, 0, 0, .3); }
+.tksd-cxn-cong-cu button { width: 34px; height: 32px; border: 0; border-radius: 6px; background: none; color: #e8eaed; cursor: pointer; font-size: 15px; }
+.tksd-cxn-cong-cu button:hover { background: rgba(255, 255, 255, .12); }
+.tksd-cxn-cong-cu button.active { background: var(--tksd-mau); color: #fff; }
+.tksd-cxn-bang { position: absolute; left: 58px; top: 10px; width: 290px; max-height: calc(100% - 60px); display: flex; flex-direction: column;
+    background: #fff; color: #202124; border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .3); overflow: hidden; }
+.tksd-cxn-bang[hidden] { display: none; }
+.tksd-cxn-thuoc-tinh { left: auto; right: 10px; width: 320px; }
+.tksd-cxn-bang-dau { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid #e8eaed; }
+.tksd-cxn-bang-dau b { flex: 1; }
+.tksd-cxn-bang-dau button { border: 1px solid #dadce0; border-radius: 5px; background: #fff; padding: 2px 8px; cursor: pointer; font-size: 12px; }
+.tksd-cxn-bang input[type=search] { margin: 8px 10px; padding: 5px 8px; border: 1px solid #dadce0; border-radius: 5px; font-size: 13px; }
+.tksd-cxn-ds { overflow: auto; padding: 0 4px 6px; }
+.tksd-cxn-dong-lop { display: flex; align-items: center; gap: 8px; padding: 3px 6px; margin: 0; border-radius: 4px; cursor: pointer; font-weight: normal; }
+.tksd-cxn-dong-lop[hidden] { display: none; }
+.tksd-cxn-dong-lop:hover { background: #f1f3f4; }
+.tksd-cxn-dong-lop span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tksd-cxn-mau-lop { flex: 0 0 12px; height: 12px; border: 1px solid #9aa0a6; border-radius: 2px; }
+.tksd-cxn-kq { display: block; width: 100%; padding: 5px 8px; border: 0; border-radius: 4px; background: none; text-align: left;
+    cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tksd-cxn-kq:hover { background: var(--tksd-mau-nhat); }
+.tksd-cxn-trong { padding: 8px; color: #5f6368; }
+.tksd-cxn-thuoc-tinh table { width: 100%; border-collapse: collapse; }
+.tksd-cxn-thuoc-tinh th, .tksd-cxn-thuoc-tinh td { padding: 4px 10px; border-bottom: 1px solid #f1f3f4; vertical-align: top; text-align: left; }
+.tksd-cxn-thuoc-tinh th { width: 38%; color: #5f6368; font-weight: normal; }
+.tksd-cxn-thuoc-tinh td { word-break: break-word; font-variant-numeric: tabular-nums; }
+.tksd-cxn-ket-qua-do { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); padding: 6px 12px;
+    background: rgba(0, 0, 0, .78); color: #fff; border-radius: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tksd-cxn-ket-qua-do[hidden] { display: none; }
+.tksd-cxn-chan { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 16px;
+    padding: 4px 10px; background: rgba(32, 33, 36, .82); color: #e8eaed; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.tksd-cxn-chan span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

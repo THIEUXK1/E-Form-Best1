@@ -36,8 +36,13 @@ namespace E_Form_Best.Areas.ITForm.Services
         }
 
         /// <summary>DXF bộ xem xuất (đã qua cad-dxf-sua-loi.js) → DXF chuẩn → <paramref name="dinhDangRa"/> (DWG hoặc DXF).</summary>
-        public static async Task<byte[]> TuDxfAsync(string exe, byte[] dxf, string dinhDangRa, CancellationToken huy)
+        /// <param name="motBuoc">
+        /// CAD Agent /luu-sua (11/12/2026): DXF là bản ODA gốc chỉ thay vài bản ghi đã sửa (không phải cả file bộ xem ghi) →
+        /// đi thẳng DXF → DWG một lượt, không audit (bản vẽ 37 MB: 19 s thay vì ~50–80 s; AutoCAD 2023 AUDIT 0 lỗi trên bản thử).
+        /// </param>
+        public static async Task<byte[]> TuDxfAsync(string exe, byte[] dxf, string dinhDangRa, CancellationToken huy, bool motBuoc = false)
         {
+            if (motBuoc) return await ChayCacBuocAsync(exe, dxf, "dxf", new[] { dinhDangRa }, huy, audit: false);
             var buoc = dinhDangRa == "DWG" ? new[] { "DXF", "DWG" } : new[] { "DXF" };
             return await ChayCacBuocAsync(exe, dxf, "dxf", buoc, huy);
         }

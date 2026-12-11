@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+	<!-- E-Form CAD Agent: chạy ngầm trên máy người dùng, nghe 127.0.0.1, đổi DWG ↔ DXF bằng ODA cài trên chính máy đó
+	     để trang /ThietKeSoDo/AutoCad không phải gửi bản vẽ qua mạng lên máy chủ. Gói NuGet duy nhất: ACadSharp (MIT) đọc thẳng DWG — chỉ ở agent, E-Form không dùng. -->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<!-- WinExe: chạy lúc đăng nhập không bật cửa sổ console -->
+		<OutputType>WinExe</OutputType>
+		<RootNamespace>CadAgent</RootNamespace>
+		<AssemblyName>CadAgent</AssemblyName>
+		<!-- 1.1.0 (11/12/2026): lõi đọc bản vẽ /hinh cho bộ xem nhanh · 1.2.0: đọc thẳng DWG bằng ACadSharp, ODA dự phòng · 1.2.1: sửa MTEXT DXF 2018 (mã 101), spline chỉ có điểm khớp · 1.3.0: /luu-sua chỉ nhận phần đã sửa -->
+		<Version>1.3.0</Version>
+		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
+		<!-- Máy người dùng không có .NET: đóng gói tự chứa một file -->
+		<SelfContained>true</SelfContained>
+		<PublishSingleFile>true</PublishSingleFile>
+		<EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+		<InvariantGlobalization>true</InvariantGlobalization>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- Dùng chung đúng mã gọi ODA của máy chủ (các bước DWG → DXF, DXF → DXF → DWG đã thử với AutoCAD) -->
+		<Compile Include="..\..\E-Form-Best\Areas\ITForm\Services\OdaChuyenDoi.cs" Link="OdaChuyenDoi.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="ACadSharp" Version="3.8.67" />
+	</ItemGroup>
+
+</Project>

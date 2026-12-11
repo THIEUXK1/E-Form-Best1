@@ -1,0 +1,169 @@
+@{
+    ViewData["Title"] = "Thống Kê Đơn Mail";
+    Layout = "~/Areas/ITForm/Views/Shared/_Layout.cshtml";
+}
+
+<link rel="stylesheet" href="/css/fixed-page-layout.css?v=202610270831">
+<link rel="stylesheet" href="/css/thong-ke-mail.css?v=202612102">
+<script src="/js/fixed-page-layout.js?v=202610270831" defer></script>
+
+<div class="tkm-page fp-page">
+
+    <div class="tkm-topbar">
+        <div>
+            <h2 class="tkm-title">
+                <span class="tkm-title-icon"><i class="fa fa-envelope"></i></span>
+                THỐNG KÊ ĐƠN MAIL
+            </h2>
+            <p class="tkm-sub">Theo dõi đơn đăng ký / thay đổi / hủy email đã được IT xử lý</p>
+        </div>
+        <button type="button" id="btnToggleSummary" class="tkm-btn tkm-btn-outline" data-tkm="toggle-summary">
+            <i class="fa fa-pie-chart"></i> Biểu đồ phân bổ
+        </button>
+    </div>
+
+    <div class="tkm-kpi-strip">
+        <div class="tkm-kpi" style="--kpi-c: var(--c-blue);">
+            <span class="tkm-kpi-label">Tổng đơn đã xử lý</span>
+            <span class="tkm-kpi-value" id="lblTongDon">0</span>
+        </div>
+        <div class="tkm-kpi" style="--kpi-c: var(--c-green);">
+            <span class="tkm-kpi-label">Email duy nhất</span>
+            <span class="tkm-kpi-value" id="lblEmailDuyNhat">0</span>
+        </div>
+        <div class="tkm-kpi" style="--kpi-c: var(--c-amber);">
+            <span class="tkm-kpi-label">Gửi ra ngoài</span>
+            <span class="tkm-kpi-value" id="lblGuiRaNgoai">0</span>
+        </div>
+        <div class="tkm-kpi" style="--kpi-c: var(--c-violet);">
+            <span class="tkm-kpi-label">Dùng trên điện thoại</span>
+            <span class="tkm-kpi-value" id="lblDungDienThoai">0</span>
+        </div>
+    </div>
+
+    <div id="tkmSummary" class="tkm-summary">
+        <div class="tkm-box">
+            <div class="tkm-box-header"><span><i class="fa fa-bar-chart" style="color: var(--c-blue);"></i> Phân bổ theo loại yêu cầu</span></div>
+            <div style="height: 360px;"><canvas id="chartMail"></canvas></div>
+        </div>
+        <div class="tkm-box">
+            <div class="tkm-box-header"><span><i class="fa fa-list-ul" style="color: var(--c-blue);"></i> Số liệu chi tiết</span></div>
+            <div class="tkm-scroll" style="max-height: 360px;">
+                <table class="tkm-table">
+                    <thead>
+                        <tr>
+                            <th>Loại Yêu Cầu</th>
+                            <th class="center">Số Đơn</th>
+                            <th class="center">Email Duy Nhất</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tblTheoLoai"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="tkm-box">
+        <div class="tkm-box-header">
+            <span><i class="fa fa-filter" style="color: var(--c-blue);"></i> Bộ Lọc &amp; Danh Sách Đơn Mail</span>
+            <div class="tkm-toolbar">
+                @* Ô tìm email đặt ngoài khối lọc: khối lọc có nút Ẩn lọc nên để trong đó sẽ bị ẩn mất *@
+                <label for="txtEmail" class="tkm-search-mail">
+                    <i class="fa fa-envelope"></i> Tên mail:
+                    <input type="search" id="txtEmail" placeholder="VD: nguyenvana hoặc @@bestpacific" autocomplete="off">
+                </label>
+                <span>
+                    Hiển thị:
+                    <select id="ddlPageSize">
+                        <option value="20">20 dòng</option>
+                        <option value="50">50 dòng</option>
+                        <option value="100" selected>100 dòng</option>
+                        <option value="500">500 dòng</option>
+                        <option value="all">Hiển thị tất cả</option>
+                    </select>
+                </span>
+                <span class="tkm-total" id="lblTotalRecords"></span>
+            </div>
+        </div>
+
+        <div class="tkm-filter">
+            <div class="tkm-filter-group">
+                <label for="txtFromDate"><i class="fa fa-calendar"></i> IT xử lý (Từ)</label>
+                <input type="date" id="txtFromDate">
+            </div>
+            <div class="tkm-filter-group">
+                <label for="txtToDate"><i class="fa fa-calendar"></i> IT xử lý (Đến)</label>
+                <input type="date" id="txtToDate">
+            </div>
+            <div class="tkm-filter-group">
+                <label for="txtTenNguoiNv"><i class="fa fa-user"></i> Người yêu cầu / sử dụng</label>
+                <input type="text" id="txtTenNguoiNv" placeholder="Tên nhân viên...">
+            </div>
+            <div class="tkm-filter-group">
+                <label for="txtBoPhan"><i class="fa fa-sitemap"></i> Bộ Phận</label>
+                <input type="text" id="txtBoPhan" placeholder="Tên bộ phận...">
+            </div>
+            <div class="tkm-filter-group">
+                <label for="ddlLoaiYeuCau"><i class="fa fa-tags"></i> Loại Yêu Cầu</label>
+                <select id="ddlLoaiYeuCau">
+                    <option value="">Tất cả</option>
+                    <option value="Đăng ký mới">Đăng ký mới</option>
+                    <option value="Thay đổi/Cấp lại">Thay đổi/Cấp lại</option>
+                    <option value="Hủy Email">Hủy Email</option>
+                </select>
+            </div>
+            <div class="tkm-filter-group">
+                <label for="txtNhomEmail"><i class="fa fa-users"></i> Nhóm Email</label>
+                <input type="text" id="txtNhomEmail" placeholder="Nhóm mail...">
+            </div>
+            <div class="tkm-filter-group">
+                <label for="ddlGuiRaNgoai"><i class="fa fa-globe"></i> Gửi ra ngoài</label>
+                <select id="ddlGuiRaNgoai">
+                    <option value="">Tất cả</option>
+                    <option value="Yes">Có</option>
+                    <option value="No">Không</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="tkm-actions" data-fp-filter-slot>
+            <button type="button" class="tkm-btn tkm-btn-outline" data-tkm="clear"><i class="fa fa-refresh"></i> Bỏ lọc &amp; Sắp xếp</button>
+            <button type="button" class="tkm-btn tkm-btn-search" data-tkm="search"><i class="fa fa-search"></i> Tìm kiếm</button>
+            <a class="tkm-btn tkm-btn-excel" id="lnkExport" href="/FormIT/ExportExcelMail"><i class="fa fa-file-excel-o"></i> Xuất Excel</a>
+        </div>
+
+        <div class="tkm-scroll" id="tableViewWrap" data-fp-scroll>
+            <table class="tkm-table">
+                <thead>
+                    <tr>
+                        <th class="sortable" data-sort="TenNguoiNv">Người Yêu Cầu <i class="fa fa-sort sort-icon"></i></th>
+                        <th class="sortable" data-sort="BoPhan">Bộ Phận <i class="fa fa-sort sort-icon"></i></th>
+                        <th class="sortable" data-sort="NguoiSuDung">Người Sử Dụng <i class="fa fa-sort sort-icon"></i></th>
+                        <th class="sortable" data-sort="Email">Email <i class="fa fa-sort sort-icon"></i></th>
+                        <th class="sortable" data-sort="LoaiYeuCau">Loại Yêu Cầu <i class="fa fa-sort sort-icon"></i></th>
+                        <th class="sortable" data-sort="NhomEmail">Nhóm Email <i class="fa fa-sort sort-icon"></i></th>
+                        <th class="center" title="Gửi ra ngoài">Ngoài</th>
+                        <th class="center" title="Dùng trên điện thoại">ĐT</th>
+                        <th class="center" title="Webmail">Web</th>
+                        <th class="sortable" data-sort="TenAdmin">IT Xử Lý <i class="fa fa-sort sort-icon"></i></th>
+                        <th class="sortable" data-sort="TimeAdmin">Thời Gian Xử Lý <i class="fa fa-sort-desc sort-icon active"></i></th>
+                        <th class="center">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody id="tblDanhSachMail">
+                    <tr><td colspan="12" class="tkm-empty">Đang tải dữ liệu...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="cardViewWrap" style="display: none;">
+            <div id="cardViewGrid" class="card-view-grid"></div>
+        </div>
+
+        <div id="paginationContainer" class="tkm-pager"></div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+<script src="/js/thong-ke-mail.js?v=202612102"></script>

@@ -14,7 +14,7 @@
     <title>AutoCAD - Thiết kế sơ đồ</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23c4161c'/%3E%3Cpath d='M6 18L12 5l6 13M8.6 13h6.8' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612101345">
+    <link rel="stylesheet" href="/css/thiet-ke-so-do.css?v=202612111000">
     <script src="~/js/google-translate-init.js?v=2"></script>
     <script async src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </head>
@@ -64,6 +64,36 @@
     <div class="tksd-vung-ve" id="tksd-vung-cad">
         @* Bộ xem CAD vẽ vào đây (canvas + thanh công cụ của bộ xem); translate="no" để Google Translate không đụng vào *@
         <div class="tksd-cad-khung" id="tksd-cad-khung" translate="no"></div>
+        @* Bộ xem nhanh (11/12/2026): máy có CAD Agent ≥ 1.1 thì agent đọc bản vẽ, cad-xem-nhanh.js chỉ vẽ bằng WebGL2 *@
+        <div class="tksd-cxn" id="tksd-cxn" translate="no" hidden>
+            <canvas class="tksd-cxn-canvas" id="tksd-cxn-canvas"></canvas>
+            <canvas class="tksd-cxn-phu" id="tksd-cxn-phu"></canvas>
+            <div class="tksd-cxn-cong-cu">
+                <button type="button" data-cxn="vua" title="Vừa khung bản vẽ (F · bấm đúp chuột giữa)"><i class="fa fa-arrows-alt"></i></button>
+                <button type="button" data-cxn="chon" class="active" title="Chọn đối tượng xem thuộc tính"><i class="fa fa-mouse-pointer"></i></button>
+                <button type="button" data-cxn="do" title="Đo khoảng cách — bắt điểm đầu mút / trung điểm (M)"><i class="fa fa-arrows-h"></i></button>
+                <button type="button" data-cxn="tim" title="Tìm chữ trong bản vẽ (Ctrl+F)"><i class="fa fa-search"></i></button>
+                <button type="button" data-cxn="lop" title="Bật / tắt layer"><i class="fa fa-clone"></i></button>
+                <button type="button" data-cxn="nen" title="Đổi nền sáng / tối"><i class="fa fa-adjust"></i></button>
+                <button type="button" data-cxn="cu" title="Mở bằng bộ xem web — chậm hơn, dùng khi bộ xem nhanh hiển thị thiếu"><i class="fa fa-exchange"></i></button>
+            </div>
+            <div class="tksd-cxn-bang" id="tksd-cxn-lop" hidden>
+                <div class="tksd-cxn-bang-dau"><b>Layer</b><button type="button" data-tat-ca="1">Bật hết</button><button type="button" data-tat-ca="0">Tắt hết</button></div>
+                <input type="search" id="tksd-cxn-loc-lop" placeholder="Lọc tên layer..." autocomplete="off">
+                <div class="tksd-cxn-ds" id="tksd-cxn-ds-lop"></div>
+            </div>
+            <div class="tksd-cxn-bang" id="tksd-cxn-tim" hidden>
+                <div class="tksd-cxn-bang-dau"><b>Tìm chữ</b></div>
+                <input type="search" id="tksd-cxn-o-tim" placeholder="Gõ chữ cần tìm..." autocomplete="off">
+                <div class="tksd-cxn-ds" id="tksd-cxn-kq-tim"></div>
+            </div>
+            <div class="tksd-cxn-bang tksd-cxn-thuoc-tinh" id="tksd-cxn-thuoc-tinh" hidden>
+                <div class="tksd-cxn-bang-dau"><b>Thuộc tính</b><button type="button" data-cxn="dong-tt" title="Bỏ chọn (Esc)"><i class="fa fa-times"></i></button></div>
+                <table><tbody id="tksd-cxn-tt"></tbody></table>
+            </div>
+            <div class="tksd-cxn-ket-qua-do" id="tksd-cxn-ket-qua-do" hidden></div>
+            <div class="tksd-cxn-chan"><span id="tksd-cxn-toa-do"></span><span id="tksd-cxn-thong-ke"></span></div>
+        </div>
         @* Thanh % khi mở/lưu: gửi lên máy chủ → đổi định dạng → tải về → bộ xem đọc *@
         <div class="tksd-cad-tien-do" id="tksd-cad-tien-do" hidden>
             <div class="tksd-cad-tien-do-chu"><span class="tksd-cad-tien-do-buoc"></span><b class="tksd-cad-tien-do-so">0%</b></div>
@@ -141,6 +171,7 @@
     {
         <script src="~/js/cad-dxf-sua-loi.js?v=3"></script>
     }
-    <script src="~/js/thiet-ke-so-do-autocad.js?v=22" data-goc="/cad-viewer/" data-duoc-sua="@(duocSua ? "1" : "0")"></script>
+    <script src="~/js/cad-xem-nhanh.js?v=1"></script>
+    <script src="~/js/thiet-ke-so-do-autocad.js?v=25" data-goc="/cad-viewer/" data-duoc-sua="@(duocSua ? "1" : "0")"></script>
 </body>
 </html>

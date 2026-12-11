@@ -1,0 +1,32 @@
+@using E_Form_Best.Areas.ITForm.Controllers
+@{
+    Layout = "~/Areas/ITForm/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Công cụ đa dụng";
+    var dsCongCu = ViewBag.DsCongCu as List<CongCuDaDungController.CongCu> ?? new();
+}
+
+<link rel="stylesheet" href="/css/cong-cu-da-dung.css?v=202612111100">
+
+<div class="ccdd-trang">
+    <h2 class="ccdd-tieu-de"><i class="fa fa-th-large"></i> Công cụ đa dụng</h2>
+
+    @if (dsCongCu.Count == 0)
+    {
+        <div class="ccdd-trong">Chưa có công cụ nào.</div>
+    }
+    else
+    {
+        <div class="ccdd-luoi">
+            @foreach (var cc in dsCongCu)
+            {
+                <a href="@cc.Url" class="ccdd-o">
+                    <span class="ccdd-icon" style="background:@cc.Mau;"><i class="fa @cc.Icon"></i></span>
+                    <span class="ccdd-chu">
+                        <span class="ccdd-ten">@cc.Ten</span>
+                        <span class="ccdd-mo-ta">@cc.MoTa</span>
+                    </span>
+                </a>
+            }
+        </div>
+    }
+</div>

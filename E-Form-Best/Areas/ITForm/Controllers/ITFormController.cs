@@ -6601,6 +6601,190 @@ namespace E_Form_Best.Areas.ITForm.Controllers
 
         #endregion
 
+        #region THỐNG KÊ ĐƠN MAIL
+
+        public class MailThongKeDto
+        {
+            public int FormId { get; set; }
+            public string IdForm { get; set; } = "";
+            public string TenNguoiNv { get; set; } = "";
+            public string BoPhan { get; set; } = "";
+            public string NguoiSuDung { get; set; } = "";
+            public string Email { get; set; } = "";
+            public string LoaiYeuCau { get; set; } = "";
+            public string NhomEmail { get; set; } = "";
+            public string ViTri { get; set; } = "";
+            public string GuiRaNgoai { get; set; } = "";
+            public string SuDungTrenDienThoai { get; set; } = "";
+            public string SuDungWebMail { get; set; } = "";
+            public string SuDungTrenMayTinh { get; set; } = "";
+            public string TenAdmin { get; set; } = "";
+            public DateTime? TimeAdmin { get; set; }
+        }
+
+        // Cờ Yes/No của đơn mail lưu dạng chuỗi; đơn cũ có thể là True/Có → gom về một tập để đếm và lọc
+        private static readonly string[] GiaTriCoMail = { "Yes", "True", "1", "Có" };
+
+        // Chỉ đơn mail IT đã xử lý xong (idAdmin IS NOT NULL — định nghĩa hoàn tất chung); lọc chạy trên SQL
+        private IQueryable<MailThongKeDto> TruyVanThongKeMail(
+            string? tenNguoiNv, string? boPhan, string? email, string? loaiYeuCau,
+            string? nhomEmail, string? guiRaNgoai, DateTime? fromDate, DateTime? toDate)
+        {
+            var q = _context.ItMail1s.AsNoTracking()
+                .Where(x => x.IdFormItNavigation != null && x.IdFormItNavigation.IdAdmin != null);
+
+            if (!string.IsNullOrWhiteSpace(tenNguoiNv))
+                q = q.Where(x => x.IdFormItNavigation!.TenNguoiNv!.Contains(tenNguoiNv) || x.NguoiSuDung!.Contains(tenNguoiNv));
+            if (!string.IsNullOrWhiteSpace(boPhan)) q = q.Where(x => x.IdFormItNavigation!.BoPhan!.Contains(boPhan));
+            if (!string.IsNullOrWhiteSpace(email)) q = q.Where(x => x.Email!.Contains(email.Trim()));
+            if (!string.IsNullOrWhiteSpace(loaiYeuCau)) q = q.Where(x => x.LoaiYeuCau == loaiYeuCau);
+            if (!string.IsNullOrWhiteSpace(nhomEmail)) q = q.Where(x => x.NhomEmail!.Contains(nhomEmail));
+            if (guiRaNgoai == "Yes") q = q.Where(x => GiaTriCoMail.Contains(x.GuiRaNgoai));
+            else if (guiRaNgoai == "No") q = q.Where(x => !GiaTriCoMail.Contains(x.GuiRaNgoai) || x.GuiRaNgoai == null);
+            if (fromDate.HasValue) q = q.Where(x => x.IdFormItNavigation!.TimeAdmin >= fromDate.Value);
+            if (toDate.HasValue)
+            {
+                var den = toDate.Value.Date.AddDays(1);
+                q = q.Where(x => x.IdFormItNavigation!.TimeAdmin < den);
+            }
+
+            return q.Select(x => new MailThongKeDto
+            {
+                FormId = x.IdFormItNavigation!.Id,
+                IdForm = x.IdFormItNavigation.IdForm ?? "",
+                TenNguoiNv = x.IdFormItNavigation.TenNguoiNv ?? "",
+                BoPhan = x.IdFormItNavigation.BoPhan ?? "",
+                NguoiSuDung = x.NguoiSuDung ?? "",
+                Email = x.Email ?? "",
+                LoaiYeuCau = x.LoaiYeuCau ?? "",
+                NhomEmail = x.NhomEmail ?? "",
+                ViTri = x.ViTri ?? "",
+                GuiRaNgoai = x.GuiRaNgoai ?? "",
+                SuDungTrenDienThoai = x.SuDungTrenDienThoai ?? "",
+                SuDungWebMail = x.SuDungWebMail ?? "",
+                SuDungTrenMayTinh = x.SuDungTrenMayTinh ?? "",
+                TenAdmin = x.IdFormItNavigation.TenAdmin ?? "",
+                TimeAdmin = x.IdFormItNavigation.TimeAdmin
+            });
+        }
+
+        private static IQueryable<MailThongKeDto> SapXepThongKeMail(IQueryable<MailThongKeDto> q, string sortColumn, string sortDir)
+        {
+            bool tang = sortDir == "asc";
+            return sortColumn switch
+            {
+                "IdForm" => tang ? q.OrderBy(x => x.IdForm) : q.OrderByDescending(x => x.IdForm),
+                "TenNguoiNv" => tang ? q.OrderBy(x => x.TenNguoiNv) : q.OrderByDescending(x => x.TenNguoiNv),
+                "BoPhan" => tang ? q.OrderBy(x => x.BoPhan) : q.OrderByDescending(x => x.BoPhan),
+                "NguoiSuDung" => tang ? q.OrderBy(x => x.NguoiSuDung) : q.OrderByDescending(x => x.NguoiSuDung),
+                "Email" => tang ? q.OrderBy(x => x.Email) : q.OrderByDescending(x => x.Email),
+                "LoaiYeuCau" => tang ? q.OrderBy(x => x.LoaiYeuCau) : q.OrderByDescending(x => x.LoaiYeuCau),
+                "NhomEmail" => tang ? q.OrderBy(x => x.NhomEmail) : q.OrderByDescending(x => x.NhomEmail),
+                "TenAdmin" => tang ? q.OrderBy(x => x.TenAdmin) : q.OrderByDescending(x => x.TenAdmin),
+                "TimeAdmin" when tang => q.OrderBy(x => x.TimeAdmin),
+                _ => q.OrderByDescending(x => x.TimeAdmin)
+            };
+        }
+
+        [Authorize(Roles = "AdminIT,All")] // menu Thống kê báo cáo IT chỉ AdminIT/All
+        [HttpGet("/FormIT/ThongKeMail")]
+        public IActionResult ThongKeMail() => View();
+
+        // Số liệu tổng quan + phân bổ theo loại yêu cầu (Đăng ký mới / Thay đổi / Hủy)
+        [Authorize(Roles = "AdminIT,All")]
+        [HttpGet("/FormIT/GetDataThongKeMail")]
+        public async Task<IActionResult> GetDataThongKeMail()
+        {
+            try
+            {
+                var goc = TruyVanThongKeMail(null, null, null, null, null, null, null, null);
+
+                var theoLoai = await goc
+                    .GroupBy(x => x.LoaiYeuCau)
+                    .Select(g => new
+                    {
+                        LoaiYeuCau = g.Key == "" ? "Khác" : g.Key,
+                        SoDon = g.Count(),
+                        SoEmailDuyNhat = g.Where(x => x.Email != "").Select(x => x.Email).Distinct().Count()
+                    })
+                    .ToListAsync();
+
+                var tongQuan = new
+                {
+                    TongDon = await goc.CountAsync(),
+                    EmailDuyNhat = await goc.Where(x => x.Email != "").Select(x => x.Email).Distinct().CountAsync(),
+                    GuiRaNgoai = await goc.CountAsync(x => GiaTriCoMail.Contains(x.GuiRaNgoai)),
+                    DungDienThoai = await goc.CountAsync(x => GiaTriCoMail.Contains(x.SuDungTrenDienThoai))
+                };
+
+                return Json(new { thanhCong = true, duLieu = new { tongQuan, theoLoai } });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { thanhCong = false, thongBao = "Lỗi tải thống kê mail: " + ex.Message });
+            }
+        }
+
+        [Authorize(Roles = "AdminIT,All")]
+        [E_Form_Best.Areas.ITForm.Services.GhiNhatKyBaoMat("Danh sách đơn mail")]
+        [HttpGet("/FormIT/GetDanhSachMail")]
+        public async Task<IActionResult> GetDanhSachMail(
+            int page = 1, int pageSize = 100,
+            string? tenNguoiNv = null, string? boPhan = null, string? email = null, string? loaiYeuCau = null,
+            string? nhomEmail = null, string? guiRaNgoai = null,
+            DateTime? fromDate = null, DateTime? toDate = null,
+            string sortColumn = "TimeAdmin", string sortDir = "desc")
+        {
+            try
+            {
+                if (page < 1) page = 1;
+                if (pageSize < 1) pageSize = 100;
+
+                var q = TruyVanThongKeMail(tenNguoiNv, boPhan, email, loaiYeuCau, nhomEmail, guiRaNgoai, fromDate, toDate);
+                var tongSo = await q.CountAsync();
+                var tongTrang = (int)Math.Ceiling(tongSo / (double)pageSize);
+                var data = await SapXepThongKeMail(q, sortColumn, sortDir)
+                    .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+
+                return Json(new { thanhCong = true, duLieu = new { data, totalRecords = tongSo, totalPages = tongTrang, currentPage = page } });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { thanhCong = false, thongBao = "Lỗi tải danh sách mail: " + ex.Message });
+            }
+        }
+
+        [Authorize(Roles = "AdminIT,All")]
+        [E_Form_Best.Areas.ITForm.Services.GhiNhatKyBaoMat("Xuất Excel đơn mail")]
+        [HttpGet("/FormIT/ExportExcelMail")]
+        public async Task<IActionResult> ExportExcelMail(
+            string? tenNguoiNv = null, string? boPhan = null, string? email = null, string? loaiYeuCau = null,
+            string? nhomEmail = null, string? guiRaNgoai = null,
+            DateTime? fromDate = null, DateTime? toDate = null,
+            string sortColumn = "TimeAdmin", string sortDir = "desc")
+        {
+            var data = await SapXepThongKeMail(
+                TruyVanThongKeMail(tenNguoiNv, boPhan, email, loaiYeuCau, nhomEmail, guiRaNgoai, fromDate, toDate),
+                sortColumn, sortDir).ToListAsync();
+
+            // Bọc nháy kép + nhân đôi nháy bên trong để ô có dấu phẩy/nháy không làm lệch cột CSV
+            static string O(string? s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Mã Form,Người Yêu Cầu,Bộ Phận,Người Sử Dụng,Email,Loại Yêu Cầu,Nhóm Email,Vị Trí,Gửi Ra Ngoài,Dùng Điện Thoại,Webmail,Dùng Máy Tính,IT Xử Lý,Thời Gian Xử Lý");
+            foreach (var x in data)
+            {
+                sb.AppendLine(string.Join(",", O(x.IdForm), O(x.TenNguoiNv), O(x.BoPhan), O(x.NguoiSuDung), O(x.Email),
+                    O(x.LoaiYeuCau), O(x.NhomEmail), O(x.ViTri), O(x.GuiRaNgoai), O(x.SuDungTrenDienThoai),
+                    O(x.SuDungWebMail), O(x.SuDungTrenMayTinh), O(x.TenAdmin), O(x.TimeAdmin?.ToString("dd/MM/yyyy HH:mm"))));
+            }
+
+            var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+            return File(bytes, "text/csv", $"ThongKeMail_{DateTime.Now:yyyyMMdd_HHmm}.csv");
+        }
+
+        #endregion
+
         #region THỐNG KÊ TIẾN TRÌNH ĐƠN (TIMELINE V6)
 
         // Class DTO giữ nguyên toàn bộ thuộc tính hiện có của bạn để không ảnh hưởng logic ánh xạ dữ liệu

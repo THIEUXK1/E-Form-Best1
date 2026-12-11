@@ -1,0 +1,58 @@
+/* Trang Công cụ đa dụng (/CongCuDaDung): lưới ô dẫn tới từng công cụ */
+.ccdd-trang { padding: 20px; }
+.ccdd-tieu-de { font-size: 1.35rem; font-weight: 700; margin: 0 0 18px; color: #1e293b; }
+.ccdd-tieu-de .fa { color: #f59e0b; margin-right: 6px; }
+
+.ccdd-luoi {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+}
+
+.ccdd-o {
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px; border-radius: 12px;
+    background: #fff; border: 1px solid #e2e8f0;
+    color: inherit; text-decoration: none;
+    transition: box-shadow .15s, transform .15s, border-color .15s;
+}
+.ccdd-o:hover { border-color: #93c5fd; box-shadow: 0 6px 18px rgba(15, 23, 42, .08); transform: translateY(-1px); color: inherit; }
+
+.ccdd-icon {
+    flex: 0 0 46px; height: 46px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 1.25rem;
+}
+.ccdd-chu { display: flex; flex-direction: column; min-width: 0; }
+.ccdd-ten { font-weight: 700; color: #0f172a; }
+.ccdd-mo-ta { font-size: .85rem; color: #64748b; margin-top: 2px; }
+
+.ccdd-trong {
+    padding: 32px; text-align: center; color: #64748b;
+    background: #fff; border: 1px dashed #cbd5e1; border-radius: 12px;
+}
+
+/* Trang con (vd Thêm MAC Wi-Fi nhanh) */
+.ccdd-quay-lai { display: inline-block; margin-bottom: 8px; color: #64748b; text-decoration: none; font-size: .9rem; }
+.ccdd-quay-lai:hover { color: #1d4ed8; }
+
+.ccdd-form {
+    max-width: 520px; padding: 20px; border-radius: 12px;
+    background: #fff; border: 1px solid #e2e8f0;
+    display: flex; flex-direction: column; gap: 12px;
+}
+.ccdd-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: #334155; margin: 0; }
+.ccdd-form input, .ccdd-form select {
+    font-weight: 400; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff;
+}
+.ccdd-form input:focus, .ccdd-form select:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .15); }
+.ccdd-form small { font-weight: 400; color: #64748b; }
+.ccdd-nut { display: flex; justify-content: flex-end; gap: 8px; }
+
+.ccdd-loi { padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.ccdd-kq { padding: 10px 12px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: .9rem; }
+.ccdd-kq-mac { font-weight: 700; margin-bottom: 6px; }
+.ccdd-kq-dong { padding: 3px 0; word-break: break-word; }
+.ccdd-kq-ok { color: #15803d; }
+.ccdd-kq-co { color: #b45309; }
+.ccdd-kq-loi { color: #b91c1c; }

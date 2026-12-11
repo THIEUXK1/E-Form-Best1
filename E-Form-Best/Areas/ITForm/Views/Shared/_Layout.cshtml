@@ -21,7 +21,8 @@
                       || currentController.Contains("Order") || currentController == "QLCCDC"
                       || currentController == "QLMayIn" || currentController == "QLCamera" || currentController == "QLAP"
                       || currentController == "QLSwitch" || currentController == "QLServer" || currentController == "SoDo"
-                      || currentController == "BaoCaoDinhKy" || currentController == "TheoDoiHeThong";
+                      || currentController == "BaoCaoDinhKy" || currentController == "TheoDoiHeThong"
+                      || currentController == "CongCuDaDung";
 
     // Các trang thuộc nhóm "Đăng ký đơn" — dùng để tô sáng mục menu, kể cả khi đang ở trang chọn loại đơn
     string[] itSubPages = { "DangKyDon", "DonMail", "TaoIT_Order", "TaoIT_Wifi", "TaoIT_DtBan", "DonDienThoaiBan", "DonTaiKhoanHeThong", "DonTaiKhoanMayTinh", "DonLapDatThietBi", "DonCapQuyenOChung", "DonCapQuyenInternet", "DonThietKeTemIn", "DonCaiDatPhanMem", "DonLapTrinhUngDung", "DonTraThietBi" }; bool isITSubActive = itSubPages.Contains(currentAction);
@@ -30,7 +31,7 @@
     bool isTrangFormDon = isITSubActive && currentAction != "DangKyDon";
 
     // Khai báo biến cho menu Thống kê
-    string[] reportPages = { "BaoCaoThongKe", "ThongKeMacWifi", "BaoCaoGanttTimeline" }; // Bạn có thể thêm các Action báo cáo khác vào đây sau này
+    string[] reportPages = { "BaoCaoThongKe", "ThongKeMacWifi", "ThongKeMail", "BaoCaoGanttTimeline" }; // Bạn có thể thêm các Action báo cáo khác vào đây sau này
     bool isReportActive = reportPages.Contains(currentAction);
 
     // Nhóm menu camera: công ty đang xem lấy từ route /QLCamera/{PFVN|MEGA}, không có thì là BPVN
@@ -497,6 +498,11 @@
                                     <span class="lang-text" data-key="mac_statistics">@L["Thống kê MAC Wi-Fi"]</span>
                                 </a>
 
+                                <a href="/FormIT/ThongKeMail" class="submenu-link @(currentAction == "ThongKeMail" ? "active" : "")" aria-current="@(currentAction == "ThongKeMail" ? "page" : null)">
+                                    <i class="fa fa-envelope sub-ico" style="color: #6366f1;"></i>
+                                    <span>@L["Thống kê đơn mail"]</span>
+                                </a>
+
                                 @* Mở tab mới nên trang này không bao giờ là trang hiện tại — không gắn aria-current *@
                                 <a href="/FormIT/BaoCaoGanttTimeline" target="_blank" rel="noopener" class="submenu-link">
                                     <i class="fa fa-sliders sub-ico" style="color: #0284c7;"></i>
@@ -504,6 +510,10 @@
                                 </a>
                             </div>
                         </div>
+
+                        <a href="/CongCuDaDung" class="nav-link-item @(currentController == "CongCuDaDung" ? "active" : "")" aria-current="@(currentController == "CongCuDaDung" ? "page" : null)">
+                            <i class="fa fa-wrench nav-ico" style="color:#f59e0b;"></i> <span>@L["Công cụ đa dụng"]</span>
+                        </a>
                         @* AdminIT cũng được xem Kiểm kê tài sản + Quản lý Thiết bị; chặn hiện 2 lần khi user có thêm quyền kiểm kê ở khối bên dưới *@
                         @if (!User.IsInRole("KKTS-PFVN") && !User.IsInRole("All"))
                         {
@@ -535,25 +545,16 @@
                         }
                     }
 
-                    @* Nhóm "Máy in & CCDC": máy in cho AdminIT/All; CCDC thêm cả XemAllCCDC —
-                       quyền được kiểm lại ở QLMayInController, QLCCDCController *@
-                    @if (User.IsInRole("AdminIT") || User.IsInRole("All") || User.IsInRole("XemAllCCDC"))
+                    @* Nhóm "Máy in": AdminIT/All, quyền kiểm lại ở QLMayInController.
+                       Mục "Quản lý CCDC" (/QLCCDC) đã gỡ khỏi menu theo yêu cầu 11/12/2026 *@
+                    @if (User.IsInRole("AdminIT") || User.IsInRole("All"))
                     {
                         <div class="nav-divider"></div>
-                        <div class="lang-text nav-section-title" data-key="printer_sec">@L["Máy in & CCDC"]</div>
+                        <div class="lang-text nav-section-title" data-key="printer_sec">@L["Máy in"]</div>
 
-                        @if (User.IsInRole("AdminIT") || User.IsInRole("All"))
-                        {
-                            <a href="/QLMayIn" class="nav-link-item @(currentController == "QLMayIn" ? "active" : "")" aria-current="@(currentController == "QLMayIn" ? "page" : null)">
-                                <i class="fa fa-print nav-ico" style="color:#0ea5e9;"></i>
-                                <span class="lang-text" data-key="printer_manage">@L["Quản lý máy in"]</span>
-                            </a>
-                        }
-
-                        @* CCDC = công cụ dụng cụ, xử lý ở QLCCDCController *@
-                        <a href="/QLCCDC" class="nav-link-item @(currentController == "QLCCDC" ? "active" : "")" aria-current="@(currentController == "QLCCDC" ? "page" : null)">
-                            <i class="fa fa-wrench nav-ico" style="color:#fb923c;"></i>
-                            <span class="lang-text" data-key="ccdc_manage">@L["Quản lý CCDC"]</span>
+                        <a href="/QLMayIn" class="nav-link-item @(currentController == "QLMayIn" ? "active" : "")" aria-current="@(currentController == "QLMayIn" ? "page" : null)">
+                            <i class="fa fa-print nav-ico" style="color:#0ea5e9;"></i>
+                            <span class="lang-text" data-key="printer_manage">@L["Quản lý máy in"]</span>
                         </a>
                     }
 
