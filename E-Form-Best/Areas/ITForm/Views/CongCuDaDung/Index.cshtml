@@ -3,30 +3,182 @@
     Layout = "~/Areas/ITForm/Views/Shared/_Layout.cshtml";
     ViewData["Title"] = "Công cụ đa dụng";
     var dsCongCu = ViewBag.DsCongCu as List<CongCuDaDungController.CongCu> ?? new();
+    var dsCongTyMac = ViewBag.DsCongTyMac as List<CongCuDaDungController.CongTyMac> ?? new();
+    var maNv = User.FindFirst("MaNv")?.Value;
 }
 
-<link rel="stylesheet" href="/css/cong-cu-da-dung.css?v=202612111100">
+<link rel="stylesheet" href="/css/cong-cu-da-dung.css?v=202612111500">
+<link rel="stylesheet" href="~/css/formit-them-mac-wlc.css?v=20261103b" />
 
 <div class="ccdd-trang">
-    <h2 class="ccdd-tieu-de"><i class="fa fa-th-large"></i> Công cụ đa dụng</h2>
+    <section class="ccdd-hero">
+        <div class="ccdd-hero-nen" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="ccdd-hero-noi-dung">
+            <div class="ccdd-hero-chu">
+                <span class="ccdd-hero-nhan"><i class="fa fa-shield"></i> Dành riêng cho AdminIT</span>
+                <h2 class="ccdd-hero-tieu-de">Công cụ đa dụng</h2>
+                <p class="ccdd-hero-mo-ta">Tiện ích nhỏ cho đội IT — làm nhanh, không cần tạo đơn.</p>
+            </div>
+            <div class="ccdd-hero-so">
+                <b>@dsCongCu.Count</b>
+                <span>công cụ</span>
+            </div>
+        </div>
+        @if (dsCongCu.Count > 0)
+        {
+            <label class="ccdd-tim">
+                <i class="fa fa-search"></i>
+                <input id="ccddTim" type="search" placeholder="Tìm công cụ..." autocomplete="off" aria-label="Tìm công cụ">
+                <kbd>/</kbd>
+            </label>
+        }
+    </section>
 
     @if (dsCongCu.Count == 0)
     {
-        <div class="ccdd-trong">Chưa có công cụ nào.</div>
+        <div class="ccdd-trong"><i class="fa fa-inbox"></i><span>Chưa có công cụ nào.</span></div>
     }
     else
     {
-        <div class="ccdd-luoi">
+        <div class="ccdd-luoi" id="ccddLuoi">
+            @{
+                var thuTu = 0;
+                // Ruột thẻ dùng chung cho thẻ mở popup (button) và thẻ mở trang (a)
+                void RuotThe(CongCuDaDungController.CongCu cc)
+                {
+                    <span class="ccdd-the-bia">
+                        <i class="fa @cc.Icon ccdd-the-chim" aria-hidden="true"></i>
+                        <span class="ccdd-the-nhan">@cc.Nhan</span>
+                    </span>
+                    <span class="ccdd-the-icon"><i class="fa @cc.Icon"></i></span>
+                    <span class="ccdd-the-than">
+                        <span class="ccdd-the-ten">@cc.Ten</span>
+                        <span class="ccdd-the-mo-ta">@cc.MoTa</span>
+                        @if (cc.DiemNoiBat?.Length > 0)
+                        {
+                            <span class="ccdd-the-diem">
+                                @foreach (var d in cc.DiemNoiBat)
+                                {
+                                    <span><i class="fa fa-check"></i> @d</span>
+                                }
+                            </span>
+                        }
+                        <span class="ccdd-the-chan">
+                            <span>@(cc.Modal != null ? "Mở nhanh" : "Mở trang")</span>
+                            <i class="fa @(cc.Modal != null ? "fa-bolt" : "fa-arrow-right")"></i>
+                        </span>
+                    </span>
+                }
+            }
             @foreach (var cc in dsCongCu)
             {
-                <a href="@cc.Url" class="ccdd-o">
-                    <span class="ccdd-icon" style="background:@cc.Mau;"><i class="fa @cc.Icon"></i></span>
-                    <span class="ccdd-chu">
-                        <span class="ccdd-ten">@cc.Ten</span>
-                        <span class="ccdd-mo-ta">@cc.MoTa</span>
-                    </span>
-                </a>
+                var tuKhoa = $"{cc.Ten} {cc.MoTa} {cc.Nhan} {string.Join(" ", cc.DiemNoiBat ?? Array.Empty<string>())}".ToLowerInvariant();
+                var kieu = $"--mau:{cc.Mau}; --tre:{thuTu++ * 80}ms";
+                if (cc.Modal != null)
+                {
+                    <button type="button" class="ccdd-the" data-mo-modal="@cc.Modal" data-tu-khoa="@tuKhoa" style="@kieu">@{ RuotThe(cc); }</button>
+                }
+                else
+                {
+                    <a href="@cc.Url" class="ccdd-the" data-tu-khoa="@tuKhoa" style="@kieu">@{ RuotThe(cc); }</a>
+                }
             }
+        </div>
+        <div class="ccdd-trong" id="ccddKhongThay" hidden><i class="fa fa-search"></i><span>Không tìm thấy công cụ phù hợp.</span></div>
+    }
+</div>
+
+@* Popup Thêm MAC nhanh: cùng bố cục popup "+" ở chi tiết đơn Wi-Fi (RADIUS trái · WLC giữa · bảng MAC phải), dùng chung CSS formit-them-mac-wlc.css.
+   Profile / nút WLC / loại RADIUS / cột bảng theo công ty: JS dựng từ data-cau-hinh khi đổi công ty. *@
+@Html.AntiForgeryToken()
+<div id="modalMacNhanh" class="them-mac-wlc-nen" hidden data-cau-hinh="@System.Text.Json.JsonSerializer.Serialize(dsCongTyMac)">
+    @if (dsCongTyMac.Count == 0)
+    {
+        <div class="them-mac-wlc-hop">
+            <h3>➕ Thêm MAC Wi-Fi nhanh</h3>
+            <div class="them-mac-wlc-loi">Chưa cấu hình WLC cho công ty nào (WlcExec trong .env).</div>
+            <div class="them-mac-wlc-nut"><button type="button" id="btnHuyThemMacWlc" data-dong-modal>Đóng</button></div>
+        </div>
+    }
+    else
+    {
+        <div class="them-mac-wlc-cum">
+            <form id="formThemMacWlc" class="them-mac-wlc-hop" autocomplete="off">
+                <h3>➕ Thêm MAC cho mạng <span id="mnTenMang"></span></h3>
+                <div class="them-mac-wlc-ds" id="mnDsWlc"></div>
+                <label @(dsCongTyMac.Count == 1 ? "hidden" : null)>Công ty
+                    <select id="mnCongTy">
+                        @foreach (var c in dsCongTyMac)
+                        {
+                            <option value="@c.CongTy">@c.CongTy</option>
+                        }
+                    </select>
+                </label>
+                <label>MAC
+                    <input id="mnMac" type="text" maxlength="17" spellcheck="false" required placeholder="AA:BB:CC:DD:EE:FF">
+                </label>
+                <label>WLAN profile
+                    <select id="mnHoSo" required></select>
+                </label>
+                <label>Mô tả (description)
+                    <input id="mnMoTa" type="text" maxlength="60" placeholder="vd YDF_V260663_VANGAVANG">
+                    <small>Tự bỏ dấu; chỉ giữ chữ, số, . _ - ; khoảng trắng thành _</small>
+                </label>
+                <label>Tài khoản domain
+                    <input id="mnTaiKhoan" type="text" maxlength="64" autocomplete="off" spellcheck="false" required placeholder="vd @maNv">
+                </label>
+                <label>Mật khẩu domain
+                    <input id="mnMatKhau" type="password" autocomplete="new-password" required>
+                    <small>Chỉ dùng để SSH vào WLC lần này, không lưu.</small>
+                </label>
+                <div id="mnKetQua" class="them-mac-wlc-kq" hidden></div>
+                <div id="mnLoi" class="them-mac-wlc-loi" hidden></div>
+                <div class="them-mac-wlc-nut" id="mnNut">
+                    <button type="button" id="btnHuyThemMacWlc" data-dong-modal>Đóng</button>
+                    <button type="button" id="btnKiemTraMacWlc">Kiểm tra</button>
+                    @* Nút "Thêm lên <WLC>" từng con do JS dựng theo công ty *@
+                </div>
+            </form>
+
+            @* PDA / TV xác thực MAC qua RADIUS, không qua WLC: ẩn khi công ty chưa cấu hình RADIUS *@
+            <form id="formThemMacRadius" class="them-mac-wlc-hop them-mac-radius" autocomplete="off" hidden>
+                <h3>📟 Thêm MAC cho PDA / TV (RADIUS)</h3>
+                <div class="them-mac-wlc-ds">DaloRADIUS — tách riêng với WLC, thêm cả 2 dạng MAC (có / không dấu :)</div>
+                <div class="them-mac-wlc-dong"><span>MAC</span><b id="mrMac"></b></div>
+                <label>Loại thiết bị
+                    <select id="mrNhom" required></select>
+                </label>
+                <label>Mô tả (firstname trên RADIUS)
+                    <input id="mrMoTa" type="text" maxlength="60" placeholder="vd YDF_V260663_VANGAVANG">
+                    <small>Tự bỏ dấu như mô tả WLC</small>
+                </label>
+                <label>Tài khoản domain
+                    <input id="mrTaiKhoan" type="text" maxlength="64" autocomplete="off" spellcheck="false" required placeholder="vd @maNv">
+                </label>
+                <label>Mật khẩu domain
+                    <input id="mrMatKhau" type="password" autocomplete="new-password" required>
+                    <small>Chỉ dùng để xác thực người làm lần này, không lưu.</small>
+                </label>
+                <div id="mrKetQua" class="them-mac-wlc-kq" hidden></div>
+                <div id="mrLoi" class="them-mac-wlc-loi" hidden></div>
+                <div class="them-mac-wlc-nut">
+                    <button type="button" id="btnKiemTraMacRadius">Kiểm tra</button>
+                    <button type="button" id="btnGuiThemMacRadius">Thêm lên RADIUS</button>
+                </div>
+            </form>
+
+            <div class="bang-mac-wlc bang-mac-wlc-modal">
+                <h4><i class="fa fa-wifi"></i> MAC TRÊN WLC <small id="mnQuetLuc"></small></h4>
+                <div class="bang-mac-wlc-cuon">
+                    <table>
+                        <thead><tr id="mnBangDau"></tr></thead>
+                        <tbody id="mnBangThan"></tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     }
 </div>
+
+<script src="~/js/cong-cu-da-dung.js?v=202612111400"></script>
+<script src="~/js/cong-cu-them-mac-wifi.js?v=202612111430"></script>

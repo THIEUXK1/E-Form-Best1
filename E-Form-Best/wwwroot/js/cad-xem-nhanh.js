@@ -336,8 +336,10 @@
         var buoc = Math.max(1, Math.floor(du.soDt / 20000)), xs = [], ys = [];
         for (var i = 0; i < du.soDt; i += buoc) {
             var o = i * DT;
+            if (du.lopAn[du.dtU[o + 3]]) continue; // layer đang tắt không tính vào khung nhìn ban đầu
             xs.push((du.dtF[o + 8] + du.dtF[o + 10]) / 2); ys.push((du.dtF[o + 9] + du.dtF[o + 11]) / 2);
         }
+        if (xs.length < 50) return k;
         xs.sort(function (a, b) { return a - b; }); ys.sort(function (a, b) { return a - b; });
         var q = function (a, p) { return a[Math.min(a.length - 1, Math.max(0, Math.floor(a.length * p)))]; };
         var x0 = q(xs, 0.005), x1 = q(xs, 0.995), y0 = q(ys, 0.005), y1 = q(ys, 0.995);
@@ -852,6 +854,7 @@
             var tomTat = so(du.soDt, 0) + ' đối tượng · ' + so(du.soDoan, 0) + ' nét · ' + so((du.j.chu || []).length, 0) + ' chữ · ' + so(du.j.lop.length, 0) + ' layer' + (dv ? ' · đơn vị ' + dv : '');
             var canhBao = [];
             if (du.j.vuotGioiHan) canhBao.push('bản vẽ quá lớn, đã bỏ bớt phần vượt giới hạn');
+            else if (du.j.vuotLopTat) canhBao.push('một phần layer đang tắt quá lớn nên không nạp, bật lên sẽ thiếu');
             var thieu = Object.keys(du.j.thieu || {});
             if (thieu.length) canhBao.push('chưa vẽ: ' + thieu.map(function (k) { return k + ' ×' + du.j.thieu[k]; }).join(', '));
             if (du.j.soLoi) canhBao.push(du.j.soLoi + ' đối tượng lỗi bị bỏ qua');

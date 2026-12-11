@@ -307,7 +307,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         /// RADIUS gọi bằng API key nên không có bước SSH kiểm mật khẩu như WLC: tự kiểm tài khoản domain với AD
         /// để lịch sử ghi đúng người làm. Cùng cách đăng nhập domain ở ITFormController (bestpacific.com).
         /// </summary>
-        private static bool DungTaiKhoanDomain(string taiKhoan, string matKhau)
+        internal static bool DungTaiKhoanDomain(string taiKhoan, string matKhau)
         {
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return false;
             // "bestpacific240298" -> "v240298"; dạng a@domain để nguyên
@@ -354,7 +354,7 @@ namespace E_Form_Best.Areas.ITForm.Controllers
         }
 
         /// <summary>App RADIUS chưa có API xoá: IT gỡ tay trên DaloRADIUS rồi đánh dấu ở đây, dòng lịch sử này làm MAC thành "không có".</summary>
-        private const string TieuDeGoRadius = "Gỡ MAC khỏi RADIUS (gỡ tay trên DaloRADIUS)";
+        internal const string TieuDeGoRadius = "Gỡ MAC khỏi RADIUS (gỡ tay trên DaloRADIUS)";
 
         public record DongLichSuRadius(int? IdFormIt, string? TieuDe, string? Mota, DateTime? Time);
 

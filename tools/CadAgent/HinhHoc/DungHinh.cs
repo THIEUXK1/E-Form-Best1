@@ -103,6 +103,7 @@ internal sealed class DungHinh
         DungHinh? dung = null;
         doc.Chay(() => dung = new DungHinh(doc.BanVe), tt => dung!.ThemDoiTuong(tt), huy);
         dung ??= new DungHinh(doc.BanVe);
+        dung.DungPhanHoan();
         dung.Ghi(fRa, doc.Thieu, doc.SoLoi, "ODA");
     }
 
@@ -115,6 +116,7 @@ internal sealed class DungHinh
         var doc = new DocDwg(dwg);
         DungHinh? dung = null;
         doc.Chay(() => dung = new DungHinh(doc.BanVe), tt => dung!.ThemDoiTuong(tt), huy);
+        dung?.DungPhanHoan();
         if (dung == null || dung._soDt == 0) return false;
         dung.Ghi(fRa, doc.Thieu, doc.SoLoi, "ACadSharp");
         return true;
@@ -172,8 +174,14 @@ internal sealed class DungHinh
         return _bv.KieuDuong.TryGetValue(ten, out var k) && k.Mau.Length > 1 && k.Dai > 0 ? k : null;
     }
 
+    // Đối tượng gốc nằm trên layer đang tắt/đóng băng: để dựng SAU CÙNG. File MEGA BP3 (11/12/2026) có 1 khối trên layer STR
+    // (đang tắt) bung ra 14 triệu nét, ăn gần hết trần MaxDoan → phần đang hiện bị cắt, bản vẽ mở ra vỡ.
+    private readonly List<ThucThe> _hoanLopTat = new();
+    private bool _dangDungHoan;
+
     public void ThemDoiTuong(ThucThe t)
     {
+        if (!_dangDungHoan && _dsLop[ChiSoLop(t.Lop)].Tat) { _hoanLopTat.Add(t); return; }
         if (_soDt >= MaxDoiTuong) { _vuot = true; return; }
         int d0 = _soDoan, t0 = _soTam, c0 = _chu.Count;
         _oMinX = _oMinY = float.MaxValue; _oMaxX = _oMaxY = float.MinValue;
@@ -191,6 +199,23 @@ internal sealed class DungHinh
         _dt.I(ChiSoChuoi(t.Chuoi));
         _soDt++;
     }
+
+    /// <summary>Dựng nốt các đối tượng trên layer tắt đã hoãn — gọi sau khi đọc xong, trước Ghi.</summary>
+    public void DungPhanHoan()
+    {
+        _dangDungHoan = true;
+        var vuotTruoc = _vuot;
+        foreach (var t in _hoanLopTat)
+        {
+            if (_vuot) break;
+            ThemDoiTuong(t);
+        }
+        _hoanLopTat.Clear();
+        // Phần đang hiện đã đủ, chỉ layer tắt bị cắt: báo riêng, không để bộ xem cảnh báo "bản vẽ đã bỏ bớt" gây hiểu nhầm
+        if (!vuotTruoc && _vuot) { _vuot = false; _vuotLopTat = true; }
+    }
+
+    private bool _vuotLopTat;
 
     private void Ve(ThucThe t, in MaTran m, NguCanh? cha, int sau)
     {
@@ -387,6 +412,7 @@ internal sealed class DungHinh
             w.WriteNumber("byteTam", (long)_soDoan * 24);
             w.WriteNumber("byteDoiTuong", (long)_soDoan * 24 + (long)_soTam * 32);
             w.WriteBoolean("vuotGioiHan", _vuot);
+            w.WriteBoolean("vuotLopTat", _vuotLopTat);
             w.WriteNumber("soLoi", soLoi);
             w.WriteString("nguon", nguon); // ACadSharp (đọc thẳng DWG) | ODA (DWG → DXF → đọc DXF)
 
