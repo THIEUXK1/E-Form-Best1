@@ -18,7 +18,8 @@ internal static class TaoThucThe
     private static readonly HashSet<string> DsHoTro = new(StringComparer.OrdinalIgnoreCase)
     {
         "LINE", "LWPOLYLINE", "POLYLINE", "CIRCLE", "ARC", "ELLIPSE", "SPLINE", "HELIX", "TEXT", "MTEXT", "INSERT",
-        "DIMENSION", "ARC_DIMENSION", "LARGE_RADIAL_DIMENSION", "ACAD_TABLE", "LEADER", "SOLID", "TRACE", "3DFACE", "MLINE", "HATCH"
+        "DIMENSION", "ARC_DIMENSION", "LARGE_RADIAL_DIMENSION", "ACAD_TABLE", "LEADER", "SOLID", "TRACE", "3DFACE", "MLINE", "HATCH",
+        "MULTILEADER", "MLEADER"
     };
 
     public static bool HoTro(string loai) => DsHoTro.Contains(loai);
@@ -42,6 +43,7 @@ internal static class TaoThucThe
             case "DIMENSION": case "ARC_DIMENSION": case "LARGE_RADIAL_DIMENSION": return KichThuoc(c, loai);
             case "ACAD_TABLE": return Bang(c);
             case "LEADER": return Leader(c);
+            case "MULTILEADER": case "MLEADER": return MLeader(c, bv);
             case "SOLID": case "TRACE": return Dac(c, loai);
             case "3DFACE": return Mat3D(c);
             case "MLINE": return MLine(c);
@@ -439,6 +441,91 @@ internal static class TaoThucThe
         t.DsDuong = new() { new Duong { Xy = xy.ToArray() } };
         t.TT[0] = Hh.DaiDuong(t.DsDuong[0].Xy, false);
         return t;
+    }
+
+    /// <summary>
+    /// MULTILEADER DXF: CONTEXT_DATA{ (300) … LEADER{ (302) … LEADER_LINE{ (304) … } (305) … } (303) … } (301). Mã 10 mang
+    /// nghĩa khác nhau theo tầng nên đọc theo trạng thái. Kiểu chữ (340/343), khối mũi tên (342), khối nội dung (341) chỉ có
+    /// handle → tra BanVeDxf.TenTheoHandle (bảng STYLE / BLOCK_RECORD); không tra được thì STANDARD / tam giác đặc / bỏ khối.
+    /// </summary>
+    private static TtChen? MLeader(List<(int Ma, string Gt)> c, BanVeDxf bv)
+    {
+        var t = Chung(new TtChen(), "MULTILEADER", c, false);
+        var d = new MlDuLieu();
+        var tang = 0;
+        MlNhanh? nh = null;
+        var nhanhGoc = new List<MlNhanh>();
+        double noiX = double.NaN, noiY = double.NaN, hx = 0, hy = 0, daiGay = 0;
+        bool coChu = true, batNoi = true, batGay = true;
+        double coNgoai = 0;
+        string? kieuNgoai = null;
+        string Ten(string hd) => bv.TenTheoHandle.TryGetValue(hd.Trim(), out var ten) ? ten : "";
+        foreach (var (m, g) in c)
+        {
+            if (m == 300 && g.StartsWith("CONTEXT_DATA", StringComparison.Ordinal)) { tang = 1; continue; }
+            if (m == 302 && g.StartsWith("LEADER{", StringComparison.Ordinal)) { tang = 2; nhanhGoc.Clear(); noiX = noiY = double.NaN; hx = hy = daiGay = 0; continue; }
+            if (m == 304 && tang == 2 && g.StartsWith("LEADER_LINE", StringComparison.Ordinal)) { tang = 3; nh = new MlNhanh(); continue; }
+            if (m == 305 && tang == 3) { if (nh != null) nhanhGoc.Add(nh); nh = null; tang = 2; continue; }
+            if (m == 303 && tang == 2)
+            {
+                foreach (var x in nhanhGoc) { x.NoiX = noiX; x.NoiY = noiY; x.HuongX = hx; x.HuongY = hy; x.DaiGay = daiGay; d.Nhanh.Add(x); }
+                nhanhGoc.Clear(); tang = 1; continue;
+            }
+            if (m == 301 && tang == 1) { tang = 0; continue; }
+            switch (tang)
+            {
+                case 3:
+                    if (m == 10) { nh!.Xy.Add(Tt.D(g)); nh.Xy.Add(0); }
+                    else if (m == 20 && nh!.Xy.Count > 0) nh.Xy[^1] = Tt.D(g);
+                    break;
+                case 2:
+                    switch (m)
+                    {
+                        case 10: noiX = Tt.D(g); break; case 20: noiY = Tt.D(g); break;
+                        case 11: hx = Tt.D(g); break; case 21: hy = Tt.D(g); break;
+                        case 40: daiGay = Tt.D(g); break;
+                    }
+                    break;
+                case 1:
+                    switch (m)
+                    {
+                        case 41: d.ChuCao = Tt.D(g); break;
+                        case 140: d.CoMuiTen = Tt.D(g); break;
+                        case 290: coChu = Tt.I(g) != 0; break;
+                        case 304: d.Chu = (d.Chu ?? "") + g; break;
+                        case 12: d.ChuX = Tt.D(g); break; case 22: d.ChuY = Tt.D(g); break;
+                        case 42: d.ChuGoc = Tt.D(g); break;
+                        case 43: d.ChuRong = Tt.D(g); break;
+                        case 45: d.ChuGianDong = Tt.D(g); break;
+                        case 90: (d.AciChu, d.RgbChu) = DungMLeader.MauTho(Tt.I(g)); break;
+                        case 171: d.ChuCanNgang = Math.Clamp(Tt.I(g) - 1, 0, 2); break;
+                        case 340: var kc = Ten(g); if (kc.Length > 0) d.KieuChu = kc; break;
+                        case 341: var kn = Ten(g); if (kn.Length > 0) d.KhoiNoiDung = kn; break;
+                        case 15: d.KhoiX = Tt.D(g); break; case 25: d.KhoiY = Tt.D(g); break;
+                        case 16: d.KhoiSx = Tt.D(g); break; case 26: d.KhoiSy = Tt.D(g); break;
+                        case 46: d.KhoiGoc = Tt.D(g) * 180 / Math.PI; break;
+                        case 93: (d.AciKhoi, d.RgbKhoi) = DungMLeader.MauTho(Tt.I(g)); break;
+                    }
+                    break;
+                default:
+                    switch (m)
+                    {
+                        case 91: (d.AciDuong, d.RgbDuong) = DungMLeader.MauTho(Tt.I(g)); break;
+                        case 290: batNoi = Tt.I(g) != 0; break;
+                        case 291: batGay = Tt.I(g) != 0; break;
+                        case 42: coNgoai = Tt.D(g); break;
+                        case 342: var km = Ten(g); d.KhoiMuiTen = km.Length > 0 ? km : null; break;
+                        case 343: var kn2 = Ten(g); if (kn2.Length > 0) kieuNgoai = kn2; break;
+                    }
+                    break;
+            }
+        }
+        if (d.CoMuiTen <= 0) d.CoMuiTen = coNgoai;
+        if (d.KieuChu == "STANDARD" && kieuNgoai != null) d.KieuChu = kieuNgoai;
+        if (!batNoi) foreach (var x in d.Nhanh) x.NoiX = x.NoiY = double.NaN;
+        else if (!batGay) foreach (var x in d.Nhanh) x.DaiGay = 0;
+        d.Chu = coChu && d.Chu != null ? BoDinhDangMText(d.Chu) : null;
+        return DungMLeader.Dung(t, d, bv);
     }
 
     private static double[] BonDiem(List<(int Ma, string Gt)> c)

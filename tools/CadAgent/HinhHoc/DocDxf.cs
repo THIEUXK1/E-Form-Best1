@@ -161,13 +161,23 @@ internal sealed class DocDxf
                 }
                 case "STYLE":
                 {
-                    string ten = ""; double wf = 1;
+                    string ten = "", hd = ""; double wf = 1;
                     foreach (var (m, g) in caps)
                     {
                         if (m == 2) ten = g;
                         else if (m == 41) wf = Tt.D(g);
+                        else if (m == 5) hd = g.Trim();
                     }
                     if (ten.Length > 0) BanVe.RongKieuChu[ten] = wf > 0 ? wf : 1;
+                    if (ten.Length > 0 && hd.Length > 0) BanVe.TenTheoHandle[hd] = ten;
+                    break;
+                }
+                case "BLOCK_RECORD":
+                {
+                    string ten = "", hd = "";
+                    foreach (var (m, g) in caps)
+                        if (m == 2) ten = g; else if (m == 5) hd = g.Trim();
+                    if (ten.Length > 0 && hd.Length > 0) BanVe.TenTheoHandle[hd] = ten;
                     break;
                 }
             }

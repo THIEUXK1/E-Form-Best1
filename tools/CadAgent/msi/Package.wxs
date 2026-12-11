@@ -23,6 +23,9 @@
 
     <Property Id="EFORMURL" Value="$(EFormUrl)" Secure="yes" />
     <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- Không dùng Restart Manager: TatAgent đã tắt agent trước InstallValidate. Trên VN-IT001 (11/12) phiên RM mở ở
+         InstallValidate quét handle mọi tiến trình mãi không xong, msiexec ăn CPU và kẹt ở "Gathering required information" -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
     <Property Id="ARPCOMMENTS" Value="Doc / doi ban ve AutoCAD tren may cho trang /ThietKeSoDo/AutoCad cua E-Form" />
 
     <StandardDirectory Id="ProgramFiles64Folder">

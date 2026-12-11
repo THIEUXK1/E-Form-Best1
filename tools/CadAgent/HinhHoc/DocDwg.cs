@@ -105,6 +105,7 @@ internal sealed class DocDwg
                 TextEntity tx => Chu(tx, "TEXT"),
                 Dimension d => KichThuoc(d),
                 Leader ld => Leader(ld),
+                MultiLeader ml => MLeader(ml),
                 Solid so => Dac(so),
                 Face3D f => Mat3D(f),
                 MLine ml => MLine(ml),
@@ -383,6 +384,51 @@ internal sealed class DocDwg
         t.DsDuong = new() { new Duong { Xy = xy } };
         t.TT[0] = Hh.DaiDuong(xy, false);
         return t;
+    }
+
+    private static (int Aci, int Rgb) MauAc(Color c) =>
+        c.IsByLayer ? (256, -1) : c.IsByBlock ? (0, -1) : c.IsTrueColor ? (7, c.R << 16 | c.G << 8 | c.B) : (c.Index, -1);
+
+    /// <summary>MULTILEADER: lấy hình từ ContextData (bản đã tính sẵn của AutoCAD) → DungMLeader dựng khối ẩn danh.</summary>
+    private TtChen? MLeader(MultiLeader ml)
+    {
+        var c = ml.ContextData;
+        if (c == null) return null;
+        var t = Chung(new TtChen(), ml, "MULTILEADER");
+        var d = new MlDuLieu { CoMuiTen = c.ArrowheadSize > 0 ? c.ArrowheadSize : ml.ArrowheadSize, KhoiMuiTen = ml.Arrowhead?.Name };
+        (d.AciDuong, d.RgbDuong) = MauAc(ml.LineColor);
+        var gay = ml.EnableLanding && ml.EnableDogleg;
+        foreach (var goc in c.LeaderRoots)
+            foreach (var dg in goc.Lines)
+            {
+                var nh = new MlNhanh { CoMuiTen = dg.ArrowheadSize };
+                foreach (var p in dg.Points) { nh.Xy.Add(p.X); nh.Xy.Add(p.Y); }
+                if (ml.EnableLanding)
+                {
+                    nh.NoiX = goc.ConnectionPoint.X; nh.NoiY = goc.ConnectionPoint.Y;
+                    if (gay) { nh.HuongX = goc.Direction.X; nh.HuongY = goc.Direction.Y; nh.DaiGay = goc.LandingDistance; }
+                }
+                d.Nhanh.Add(nh);
+            }
+        if (c.HasTextContents && !string.IsNullOrWhiteSpace(c.TextLabel))
+        {
+            d.Chu = TaoThucThe.BoDinhDangMText(c.TextLabel);
+            d.ChuX = c.TextLocation.X; d.ChuY = c.TextLocation.Y;
+            d.ChuCao = c.TextHeight; d.ChuRong = c.BoundaryWidth; d.ChuGoc = c.TextRotation;
+            if (c.LineSpacingFactor > 0) d.ChuGianDong = c.LineSpacingFactor;
+            d.ChuCanNgang = c.TextAlignment.ToString() switch { "Center" => 1, "Right" => 2, _ => 0 };
+            d.KieuChu = c.TextStyle?.Name ?? ml.TextStyle?.Name ?? "STANDARD";
+            (d.AciChu, d.RgbChu) = MauAc(c.TextColor);
+        }
+        if (c.HasContentsBlock && c.BlockContent != null)
+        {
+            d.KhoiNoiDung = c.BlockContent.Name;
+            d.KhoiX = c.BlockContentLocation.X; d.KhoiY = c.BlockContentLocation.Y;
+            d.KhoiSx = c.BlockContentScale.X; d.KhoiSy = c.BlockContentScale.Y;
+            d.KhoiGoc = c.BlockContentRotation * 180 / Math.PI;
+            (d.AciKhoi, d.RgbKhoi) = MauAc(c.BlockContentColor);
+        }
+        return DungMLeader.Dung(t, d, BanVe);
     }
 
     private static ThucThe Dac(Solid s)

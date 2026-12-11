@@ -94,6 +94,8 @@ internal sealed class BanVeDxf
     public readonly Dictionary<string, double> RongKieuChu = new(StringComparer.OrdinalIgnoreCase);
     public readonly Dictionary<string, KhoiCad> Khoi = new(StringComparer.OrdinalIgnoreCase);
     public double LtScale = 1;
+    /// <summary>Handle bản ghi bảng (STYLE, BLOCK_RECORD) → tên: MULTILEADER DXF chỉ trỏ kiểu chữ / khối mũi tên bằng handle.</summary>
+    public readonly Dictionary<string, string> TenTheoHandle = new(StringComparer.OrdinalIgnoreCase);
     public int DonVi;
     public double ExMinX = double.NaN, ExMinY = double.NaN, ExMaxX = double.NaN, ExMaxY = double.NaN;
     /// <summary>Góc nhìn lưu trong file (VPORT *Active, WCS): bộ xem mở đúng chỗ AutoCAD mở. NaN = không có / không phải nhìn bằng.</summary>
