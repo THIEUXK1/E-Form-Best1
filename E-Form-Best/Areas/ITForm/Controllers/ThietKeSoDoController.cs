@@ -218,7 +218,10 @@ namespace E_Form_Best.Areas.ITForm.Controllers
             {
                 var tm = new DirectoryInfo(thuMuc);
                 if (!tm.Exists) { _logger.LogWarning("CadAgent: không thấy thư mục gói {ThuMuc}", thuMuc); return null; }
-                return tm.GetFiles("EFormCadAgent-*.zip").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
+                // .msi (cài cho cả máy, 11/12/2026) hoặc .zip (cài cho từng người) — lấy file sửa mới nhất
+                return tm.GetFiles("EFormCadAgent-*.*")
+                    .Where(f => f.Extension.Equals(".msi", StringComparison.OrdinalIgnoreCase) || f.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
             }
             catch (Exception ex)
             {
@@ -244,7 +247,8 @@ namespace E_Form_Best.Areas.ITForm.Controllers
             if (!DuocSuaCad()) return Forbid();
             var goi = GoiAgentMoiNhat();
             if (goi == null) return NotFound();
-            return PhysicalFile(goi, "application/zip", Path.GetFileName(goi));
+            var kieu = goi.EndsWith(".msi", StringComparison.OrdinalIgnoreCase) ? "application/x-msi" : "application/zip";
+            return PhysicalFile(goi, kieu, Path.GetFileName(goi));
         }
 
         // Sửa/Lưu AutoCAD đổi định dạng qua phiên nhiều bước (xem CadPhienDoi: nginx chặn body lớn, WAF chặn nhị phân,

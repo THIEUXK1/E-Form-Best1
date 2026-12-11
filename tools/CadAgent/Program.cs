@@ -13,6 +13,16 @@ using E_Form_Best.Areas.ITForm.Services;
 
 var thuMucExe = AppContext.BaseDirectory;
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = thuMucExe });
+// Bản cài MSI cho cả máy (11/12/2026): msiexec ... EFORMURL=<địa chỉ> ghi HKLM\SOFTWARE\EFormCadAgent\NguonChoPhep
+// (MSI không sửa được appsettings.json) → đọc ở đây, đè danh sách trong appsettings. Bản cài zip cũ không có khoá này.
+if (OperatingSystem.IsWindows())
+{
+    using var khoa = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\EFormCadAgent");
+    if (khoa?.GetValue("NguonChoPhep") is string dsNguon && !string.IsNullOrWhiteSpace(dsNguon))
+        builder.Configuration.AddInMemoryCollection(dsNguon
+            .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select((s, i) => new KeyValuePair<string, string?>($"CadAgent:NguonChoPhep:{i}", s)));
+}
 var cong = builder.Configuration.GetValue("CadAgent:Cong", 47800);
 var nguonChoPhep = (builder.Configuration.GetSection("CadAgent:NguonChoPhep").Get<string[]>() ?? Array.Empty<string>())
     .Select(s => s.Trim().TrimEnd('/'))

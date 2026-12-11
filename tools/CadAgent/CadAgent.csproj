@@ -10,8 +10,11 @@
 		<OutputType>WinExe</OutputType>
 		<RootNamespace>CadAgent</RootNamespace>
 		<AssemblyName>CadAgent</AssemblyName>
-		<!-- 1.1.0 (11/12/2026): lõi đọc bản vẽ /hinh cho bộ xem nhanh · 1.2.0: đọc thẳng DWG bằng ACadSharp, ODA dự phòng · 1.2.1: sửa MTEXT DXF 2018 (mã 101), spline chỉ có điểm khớp · 1.3.0: /luu-sua chỉ nhận phần đã sửa -->
-		<Version>1.3.0</Version>
+		<!-- 1.1.0 (11/12/2026): lõi đọc bản vẽ /hinh cho bộ xem nhanh · 1.2.0: đọc thẳng DWG bằng ACadSharp, ODA dự phòng · 1.2.1: sửa MTEXT DXF 2018 (mã 101), spline chỉ có điểm khớp · 1.3.0: /luu-sua chỉ nhận phần đã sửa · 1.4.0: đọc địa chỉ E-Form từ HKLM (bộ cài MSI cho cả máy) -->
+		<Version>1.4.0</Version>
+		<!-- dist/ (gói đã đóng) và msi/ không phải mã agent: Web SDK tự gom .json/web.config trong đó vào bản publish → mỗi lần
+		     đóng gói lồng thêm một tầng dist cũ, tới lúc vượt 260 ký tự thì publish lỗi -->
+		<DefaultItemExcludes>$(DefaultItemExcludes);dist/**;msi/**</DefaultItemExcludes>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
 		<!-- Máy người dùng không có .NET: đóng gói tự chứa một file -->
 		<SelfContained>true</SelfContained>

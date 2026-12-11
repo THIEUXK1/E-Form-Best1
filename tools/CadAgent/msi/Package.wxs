@@ -1,0 +1,71 @@
+<!--
+  E-Form CAD Agent — cài cho cả máy (Program Files + HKLM\...\Run → mọi người dùng trên máy có agent lúc đăng nhập).
+  Đẩy được qua GPO/SCCM: msiexec /i EFormCadAgent-x.y.z.msi /qn EFORMURL=https://<địa chỉ e-form>
+  - EFORMURL: địa chỉ trang E-Form được gọi agent (nhiều địa chỉ ngăn bằng dấu phẩy); mặc định là địa chỉ lúc đóng gói.
+    Ghi vào HKLM\SOFTWARE\EFormCadAgent\NguonChoPhep, agent đọc lúc khởi động (Program.cs).
+  - Không kèm ODA File Converter (MSI không lồng được MSI khác): cài ODA riêng, agent tự nhận.
+  - Cài / nâng cấp / gỡ: tắt mọi CadAgent.exe đang chạy trước (file bị khoá thì Windows đòi khởi động lại).
+  - Cài có giao diện (bấm đúp): xong thì bật agent cho người đang cài + mở trang AutoCAD ?agent=1 để trình duyệt nhớ máy
+    có agent. Cài im lặng (GPO, /qn) thì không: agent tự bật ở lần đăng nhập sau.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="E-Form CAD Agent"
+           Manufacturer="E-Form IT"
+           Version="$(PhienBan)"
+           UpgradeCode="6F0D3C52-8B1E-4E3A-9C47-2A1E5B7D9F31"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <!-- AllowSameVersionUpgrades: mỗi lần build MSI có ProductCode mới; build lại cùng phiên bản thì thay bản cũ, không cài song song -->
+    <MajorUpgrade DowngradeErrorMessage="May da co E-Form CAD Agent ban moi hon." Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="EFORMURL" Value="$(EFormUrl)" Secure="yes" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPCOMMENTS" Value="Doc / doi ban ve AutoCAD tren may cho trang /ThietKeSoDo/AutoCad cua E-Form" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="EFormCadAgent" />
+    </StandardDirectory>
+
+    <Feature Id="Chinh" Title="E-Form CAD Agent">
+      <Component Directory="INSTALLFOLDER" Bitness="always64">
+        <File Id="CadAgentExe" Source="$(ThuMucGoc)\CadAgent.exe" KeyPath="yes" />
+      </Component>
+      <Component Directory="INSTALLFOLDER" Bitness="always64">
+        <File Id="CadAgentCauHinh" Source="$(ThuMucGoc)\appsettings.json" KeyPath="yes" />
+      </Component>
+      <Component Id="CauHinhMay" Directory="INSTALLFOLDER" Bitness="always64">
+        <RegistryKey Root="HKLM" Key="SOFTWARE\EFormCadAgent">
+          <RegistryValue Name="NguonChoPhep" Type="string" Value="[EFORMURL]" KeyPath="yes" />
+        </RegistryKey>
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="EFormCadAgent"
+                       Type="string" Value="&quot;[#CadAgentExe]&quot;" />
+      </Component>
+    </Feature>
+
+    <!-- Tắt agent đang chạy (mọi phiên đăng nhập) trước InstallValidate (lúc Windows kiểm file bị khoá) — chạy ngay, không
+         deferred: deferred chen giữa InstallInitialize và RemoveExistingProducts bị lỗi 2613. Không có tiến trình thì bỏ qua -->
+    <SetProperty Id="TatAgent" Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM CadAgent.exe" Before="TatAgent" Sequence="execute" />
+    <CustomAction Id="TatAgent" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="immediate" Return="ignore" />
+
+    <!-- Chạy trong tiến trình giao diện = quyền người đang cài (không phải SYSTEM). Bật agent cũng qua WixShellExec:
+         custom action chạy exe trực tiếp (FileRef / Directory+ExeCommand) trả 1631 ở UI sequence -->
+    <CustomAction Id="DatAgent" Property="WixShellExecTarget" Value="[INSTALLFOLDER]CadAgent.exe" />
+    <CustomAction Id="BatAgent" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Return="ignore" />
+    <CustomAction Id="DatTrangMo" Property="WixShellExecTarget" Value="[EFORMURL]/ThietKeSoDo/AutoCad?agent=1" />
+    <CustomAction Id="MoTrang" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="TatAgent" Before="InstallValidate" />
+    </InstallExecuteSequence>
+    <InstallUISequence>
+      <Custom Action="DatAgent" After="ExecuteAction" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="BatAgent" After="DatAgent" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="DatTrangMo" After="BatAgent" Condition="NOT REMOVE~=&quot;ALL&quot; AND EFORMURL" />
+      <Custom Action="MoTrang" After="DatTrangMo" Condition="NOT REMOVE~=&quot;ALL&quot; AND EFORMURL" />
+    </InstallUISequence>
+  </Package>
+</Wix>

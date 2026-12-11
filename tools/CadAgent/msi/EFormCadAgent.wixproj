@@ -1,0 +1,16 @@
+<!--
+  Bộ cài MSI cho cả máy của E-Form CAD Agent (11/12/2026). Không build tay: chạy tools\CadAgent\dong-goi-msi.ps1
+  (publish agent ra thư mục tạm rồi truyền vào đây qua ThuMucGoc / PhienBan / EFormUrl).
+  WiX v5.0.2: bản cuối trước khi WiX áp phí bảo trì (Open Source Maintenance Fee, từ v6) — giấy phép MS-RL.
+-->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputName>EFormCadAgent</OutputName>
+    <Platform>x64</Platform>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DefineConstants>ThuMucGoc=$(ThuMucGoc);PhienBan=$(PhienBan);EFormUrl=$(EFormUrl)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>
