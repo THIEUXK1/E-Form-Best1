@@ -341,13 +341,32 @@
         }
         if (xs.length < 50) return k;
         xs.sort(function (a, b) { return a - b; }); ys.sort(function (a, b) { return a - b; });
-        var q = function (a, p) { return a[Math.min(a.length - 1, Math.max(0, Math.floor(a.length * p)))]; };
-        var x0 = q(xs, 0.005), x1 = q(xs, 0.995), y0 = q(ys, 0.005), y1 = q(ys, 0.995);
-        if ((x1 - x0) < 0.25 * (k[2] - k[0]) || (y1 - y0) < 0.25 * (k[3] - k[1])) {
-            var mx = (x1 - x0) * 0.08 + 1e-6, my = (y1 - y0) * 0.08 + 1e-6;
-            return [x0 - mx, y0 - my, x1 + mx, y1 + my];
+        // Lõi = 10%–90% tâm đối tượng; nới ra hai phía chừng nào khoảng hở giữa 2 tâm liền nhau ≤ nửa bề rộng lõi
+        // (lấy trục rộng hơn cho cả hai trục: bản vẽ nhiều mặt bằng xếp dọc có lõi Y hẹp, ngưỡng riêng sẽ bỏ oan).
+        // Cắt theo phân vị cố định bỏ oan khung tên / mặt bằng phụ ở mép; cắt theo khoảng hở chỉ bỏ thứ lạc thật xa.
+        var loi = function (a) { return [Math.floor(a.length * 0.1), Math.min(a.length - 1, Math.floor(a.length * 0.9))]; };
+        var lx = loi(xs), ly = loi(ys);
+        var hoMax = Math.max(xs[lx[1]] - xs[lx[0]], ys[ly[1]] - ys[ly[0]]) * 0.5 + 1e-6;
+        var vung = function (a, l) {
+            var i0 = l[0], i1 = l[1];
+            while (i0 > 0 && a[i0] - a[i0 - 1] <= hoMax) i0--;
+            while (i1 < a.length - 1 && a[i1 + 1] - a[i1] <= hoMax) i1++;
+            return [a[i0], a[i1]];
+        };
+        var vx = vung(xs, lx), vy = vung(ys, ly), x0 = vx[0], x1 = vx[1], y0 = vy[0], y1 = vy[1];
+        // Lấy trọn khung của các đối tượng có tâm trong vùng phân vị: chỉ lấy tâm thì khung tên / vòng trục ở mép bị cắt nửa
+        var a = [Infinity, Infinity, -Infinity, -Infinity];
+        for (var j = 0; j < du.soDt; j++) {
+            var p = j * DT;
+            if (du.lopAn[du.dtU[p + 3]]) continue;
+            var cx = (du.dtF[p + 8] + du.dtF[p + 10]) / 2, cy = (du.dtF[p + 9] + du.dtF[p + 11]) / 2;
+            if (cx < x0 || cx > x1 || cy < y0 || cy > y1) continue;
+            a[0] = Math.min(a[0], du.dtF[p + 8]); a[1] = Math.min(a[1], du.dtF[p + 9]);
+            a[2] = Math.max(a[2], du.dtF[p + 10]); a[3] = Math.max(a[3], du.dtF[p + 11]);
         }
-        return k;
+        if (!(a[0] <= a[2] && a[1] <= a[3])) return k;
+        var mx = (a[2] - a[0]) * 0.03 + 1e-6, my = (a[3] - a[1]) * 0.03 + 1e-6;
+        return [a[0] - mx, a[1] - my, a[2] + mx, a[3] + my];
     }
 
     function vuaKhung(k) {

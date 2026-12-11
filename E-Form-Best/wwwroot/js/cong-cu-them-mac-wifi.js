@@ -273,17 +273,24 @@
     // MAC chung: khung RADIUS hiện lại MAC đã nhập ở khung WLC
     // Gõ/dán kiểu nào (AABB…, AA-BB…) cũng tự thành AA:BB:CC:DD:EE:FF như form tạo đơn Wi-Fi;
     // giữ con trỏ theo số ký tự hex đứng trước nó để sửa giữa chuỗi không bị nhảy về cuối.
-    function dinhDangMac(giaTri) {
+    // Gõ đủ 2 ký tự là hiện sẵn ":" ở cuối; khi đang xoá thì không thêm lại, kẻo Backspace kẹt ở dấu ":".
+    function dinhDangMac(giaTri, themDauCuoi) {
         const hex = (giaTri || '').toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 12);
-        return hex.replace(/(..)(?=.)/g, '$1:');
+        let kq = hex.replace(/(..)(?=.)/g, '$1:');
+        if (themDauCuoi && hex.length > 0 && hex.length < 12 && hex.length % 2 === 0) kq += ':';
+        return kq;
     }
-    oMac.addEventListener('input', function () {
+    oMac.addEventListener('input', function (e) {
+        const dangXoa = (e.inputType || '').startsWith('delete');
         const viTri = oMac.selectionStart ?? oMac.value.length;
+        const cuoiChuoi = viTri === oMac.value.length;
         const soHexTruoc = oMac.value.slice(0, viTri).replace(/[^0-9a-fA-F]/g, '').length;
-        const moi = dinhDangMac(oMac.value);
+        const moi = dinhDangMac(oMac.value, !dangXoa);
         if (moi !== oMac.value) {
             oMac.value = moi;
-            const conTro = soHexTruoc === 0 ? 0 : Math.min(moi.length, soHexTruoc + Math.floor((soHexTruoc - 1) / 2));
+            // Đang gõ ở cuối → con trỏ ra sau ":" vừa thêm; sửa giữa chuỗi → giữ đúng sau ký tự hex vừa gõ
+            const conTro = cuoiChuoi ? moi.length
+                : soHexTruoc === 0 ? 0 : Math.min(moi.length, soHexTruoc + Math.floor((soHexTruoc - 1) / 2));
             oMac.setSelectionRange(conTro, conTro);
         }
         oMacRadius.textContent = macHien();
