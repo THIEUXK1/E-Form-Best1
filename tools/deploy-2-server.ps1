@@ -194,13 +194,20 @@ foreach ($f in $dsDoi) {
     $mau = [regex]::Escape($ten) + '\?v=([\w.-]+)'
     $vCu = @(git grep -h -o -E ($([regex]::Escape($ten)) + '\?v=[A-Za-z0-9._-]+') $coso -- E-Form-Best 2>$null |
              ForEach-Object { ($_ -split '\?v=')[1] }) | Sort-Object -Unique
+    # Máy chủ chạy bản "+dirty" thì ?v đã nâng lần trước không nằm trong commit cơ sở → còn so thêm theo giờ sửa file:
+    # ?v dạng yyyyMMddHHmm cũ hơn giờ sửa JS/CSS là cũ (lỗi 11/12/2026: cad-xem-nhanh.js sửa sau deploy không được nâng)
+    $duongDanF = Join-Path $goc $f
+    $gioSua = if (Test-Path $duongDanF) { (Get-Item $duongDanF).LastWriteTime.ToString('yyyyMMddHHmm') } else { '' }
     $coThamChieu = $false
     foreach ($v in $dsView) {
         $noiDung = [IO.File]::ReadAllText($v.FullName)
         $ms = [regex]::Matches($noiDung, $mau)
         if ($ms.Count -eq 0) { continue }
         $coThamChieu = $true
-        $cu = @($ms | Where-Object { $vCu -contains $_.Groups[1].Value })
+        $cu = @($ms | Where-Object {
+            $gt = $_.Groups[1].Value
+            ($vCu -contains $gt) -or ($gioSua -and $gt -match '^\d{12}$' -and $gt -lt $gioSua)
+        })
         if ($cu.Count -eq 0) { continue }
         $tenView = $v.FullName.Substring($goc.Length + 1)
         if ($KhongTuNangV) { Write-Host "  CANH BAO: $tenView van dung ${ten}?v=$($cu[0].Groups[1].Value)" -ForegroundColor Yellow; continue }
